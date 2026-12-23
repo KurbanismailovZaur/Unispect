@@ -103,8 +103,8 @@ namespace Unispect.Tests
             finally { window.Close(); }
         }
 
-        [Test]
-        public void StopIsAccessibleWhenTheParentDisablesWhileRunning()
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator StopIsAccessibleWhenTheParentDisablesWhileRunning()
         {
             var window = ScriptableObject.CreateInstance<InspectionTestWindow>();
             try
@@ -116,14 +116,20 @@ namespace Unispect.Tests
                 var method = typeof(ActionTestAsset.BackgroundTask).GetMethod(nameof(ActionTestAsset.BackgroundTask.Run));
                 var job = ActionInvocation.Start(property.Child(method), method,
                     new ActionArguments(method).Values, "Work");
-                _session.Flush();
-                panel.ShowPending();
+                for (int i = 0; i < 12 && panel.Q<Button>("usp-stop-hidden") == null; i++)
+                    yield return null;
                 var button = panel.Q<Button>("usp-stop-hidden");
                 Assert.That(button, Is.Not.Null);
                 Assert.That(button.enabledInHierarchy, Is.True);
-                job.Cancel();
-                ActionInvocation.Poll();
-                panel.ShowPending();
+                using (var submit = NavigationSubmitEvent.GetPooled())
+                {
+                    submit.target = button;
+                    button.SendEvent(submit);
+                }
+                for (int i = 0; i < 12 && (job.IsRunning || panel.Q<Button>("usp-stop-hidden") != null); i++)
+                    yield return null;
+                Assert.That(_asset.Work.Gate.Task.IsCanceled, Is.True);
+                Assert.That(job.IsRunning, Is.False);
                 Assert.That(panel.Q<Button>("usp-stop-hidden"), Is.Null);
             }
             finally
@@ -134,8 +140,9 @@ namespace Unispect.Tests
             }
         }
 
-        [Test]
-        public void ImmediateFailureAfterStartingAnotherOwnerSkipsRemainingOwners()
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ImmediateFailureAfterStartingAnotherOwnerSkipsRemainingOwners(bool inline)
         {
             var second = ScriptableObject.CreateInstance<ActionTestAsset>();
             var third = ScriptableObject.CreateInstance<ActionTestAsset>();
@@ -145,11 +152,16 @@ namespace Unispect.Tests
                 using var source = new SerializedObject(new Object[] { _asset, second, third });
                 using var session = new InspectorSession(source);
                 var method = Method(nameof(ActionTestAsset.StartOrFail));
-                var job = ActionInvocation.Start(session.Root(method), method, Array.Empty<object>(), "Work");
+                var member = inline ? session.Root(typeof(ActionTestAsset).GetField(nameof(ActionTestAsset.request))) :
+                    session.Root(method);
+                var job = ActionInvocation.Start(member, method, Array.Empty<object>(), "Work");
                 Assert.That(job.IsRunning, Is.True);
                 Assert.That(job.Error, Is.TypeOf<InvalidOperationException>());
                 Assert.That(_asset.starts, Is.EqualTo(1));
                 Assert.That(third.starts, Is.Zero);
+                Assert.That(_asset.touches, Is.EqualTo(inline ? 1 : 0));
+                Assert.That(second.touches, Is.Zero);
+                Assert.That(third.touches, Is.Zero);
             }
             finally
             {

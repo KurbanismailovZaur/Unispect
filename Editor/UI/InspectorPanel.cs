@@ -99,7 +99,7 @@ namespace Unispect.Editor
 
         // Условие на родительской группе может скрыть или заблокировать всё
         // поддерево во время работы метода. Отмену оставляем доступной над полями.
-        internal void ShowPending()
+        private void ShowPending()
         {
             _pending.Clear();
             if (!Session.Alive || !ActionInvocation.AnyRunning) return;

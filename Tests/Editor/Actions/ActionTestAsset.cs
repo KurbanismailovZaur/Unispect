@@ -130,6 +130,11 @@ namespace Unispect.Tests
             return StartAsync();
         }
 
+        [InlineButton(nameof(StartOrFail)), OnValueChanged(nameof(Touched))]
+        public int request = 0;
+        [NonSerialized] public int touches;
+        private void Touched() => touches++;
+
         [Button]
         public Task ReportAsync(IProgress<float> reporter)
         {

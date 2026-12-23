@@ -136,7 +136,7 @@ namespace Unispect.Editor
             Change(i => Write(i, values[i]), undoName);
         }
 
-        internal void Change(Action<int> mutate, string undoName)
+        internal void Change(Action<int> mutate, string undoName, Func<int, bool> changed = null)
         {
             if (!CanWrite || !Session.Alive) return;
             SerializedObject.ApplyModifiedProperties();
@@ -148,9 +148,9 @@ namespace Unispect.Editor
             {
                 for (int i = 0; i < (MemberCache.IsStatic(Member) ? 1 : Count); ++i)
                     mutate(i);
-                InvokeCallbacks();
-                foreach (var target in Targets)
-                    if (target) RecordTarget(target);
+                InvokeCallbacks(changed);
+                for (int i = 0; i < Count; ++i)
+                    if (Targets[i] && (changed == null || changed(i))) RecordTarget(Targets[i]);
             }
             catch
             {
@@ -226,7 +226,7 @@ namespace Unispect.Editor
             return false;
         }
 
-        private void InvokeCallbacks()
+        private void InvokeCallbacks(Func<int, bool> changed = null)
         {
             for (var node = this; node != null; node = node.Parent)
             {
@@ -235,7 +235,7 @@ namespace Unispect.Editor
                     if (attr is not OnValueChangedAttribute callback) continue;
                     for (int i = 0; i < Count; ++i)
                     {
-                        if (!Targets[i]) continue;
+                        if (!Targets[i] || changed != null && !changed(i)) continue;
                         var owner = node.Owner(i);
                         if (owner == null) continue;
                         var method = FindCallback(owner.GetType(), callback.Method, node.ValueType);

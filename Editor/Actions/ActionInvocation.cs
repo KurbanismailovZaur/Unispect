@@ -35,6 +35,7 @@ namespace Unispect.Editor
 
         private readonly Object[] _targets;
         private readonly object[] _owners;
+        private readonly bool[] _invoked;
         private readonly MethodInfo _method;
         private readonly string _parent;
         private readonly double _started;
@@ -66,6 +67,7 @@ namespace Unispect.Editor
         {
             _targets = node.Targets;
             _owners = new object[node.Count];
+            _invoked = new bool[node.Count];
             _method = method;
             _parent = Parent(node.Path);
             _started = EditorApplication.timeSinceStartup;
@@ -157,6 +159,7 @@ namespace Unispect.Editor
                         pending.Add(task);
                         if (owner != null)
                             node.CommitOwner(index, owner);
+                        job._invoked[index] = true;
                     }
                     catch (Exception error)
                     {
@@ -167,7 +170,7 @@ namespace Unispect.Editor
                         job.Cancel();
                         pending.Add(Task.FromException(job.Error));
                     }
-                }, title);
+                }, title, index => job._invoked[index]);
             }
             catch (Exception error)
             {
@@ -225,9 +228,10 @@ namespace Unispect.Editor
                 Cancelled = _completion.IsCanceled || Error is OperationCanceledException;
                 if (asynchronous && !_method.IsStatic)
                 {
-                    foreach (Object target in _targets)
+                    for (int i = 0; i < _targets.Length; i++)
                     {
-                        if (target == null)
+                        Object target = _targets[i];
+                        if (target == null || !_invoked[i])
                             continue;
                         MemberNode.RecordTarget(target);
                     }
