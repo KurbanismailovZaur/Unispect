@@ -18,6 +18,7 @@ namespace Unispect.Editor
         private readonly Part _part;
         private readonly int _index;
         private readonly bool _insideDictionary;
+        private readonly bool _insideReflectedKey;
         private readonly bool _canSerialize;
         private readonly string _name;
 
@@ -31,6 +32,9 @@ namespace Unispect.Editor
         internal SerializedObject SerializedObject => Session.SerializedObject;
         internal SerializedProperty Property => _canSerialize && Session.Alive ? SerializedObject.FindProperty(Path) : null;
         internal bool CanWrite { get; }
+        // Ссылочный ключ нельзя менять на месте, иначе изменится его хеш до проверки дубликатов.
+        // Полная замена проходит через DictionaryAccess. Это касается и ссылок внутри структур.
+        internal bool CanEditChildren => CanWrite && (!_insideReflectedKey || ValueType.IsValueType);
         internal bool IsElement => _part == Part.Item;
         internal bool IsManaged => Get<SerializeReference>() != null && !IsList(ValueType) ||
                                    Property?.propertyType == SerializedPropertyType.ManagedReference;
@@ -65,6 +69,7 @@ namespace Unispect.Editor
             Path = parent == null ? member.Name : $"{parent.Path}.{member.Name}";
             ValueType = MemberCache.TypeOf(member);
             _insideDictionary = parent?._insideDictionary ?? false;
+            _insideReflectedKey = parent?._insideReflectedKey ?? false;
             _canSerialize = member is FieldInfo field && !field.IsStatic && !field.IsLiteral &&
                             !field.IsNotSerialized && (parent?._canSerialize ?? true);
             _name = MemberCache.Get<InspectorNameAttribute>(member)?.displayName ??
@@ -72,7 +77,7 @@ namespace Unispect.Editor
             CanWrite = MemberCache.Get<ReadOnlyAttribute>(member) == null &&
                        (member is FieldInfo {IsInitOnly: false, IsLiteral: false} ||
                         member is PropertyInfo {CanWrite: true} || member is MethodInfo) &&
-                       (parent?.CanWrite ?? true);
+                       (parent?.CanEditChildren ?? true);
         }
 
         private MemberNode(MemberNode parent, int index, Part part, Type type)
@@ -82,12 +87,13 @@ namespace Unispect.Editor
             _part = part;
             _index = index;
             _insideDictionary = parent._insideDictionary || part == Part.Key || part == Part.Value;
+            _insideReflectedKey = parent._insideReflectedKey || part == Part.Key && parent.Property == null;
             _canSerialize = parent._canSerialize;
             Path = $"{parent.Path}.Array.data[{index}]" +
                    (part == Part.Item ? "" : part == Part.Key ? ".key" : ".value");
             ValueType = type;
             _name = part == Part.Item ? $"Element {index}" : part.ToString();
-            CanWrite = parent.CanWrite;
+            CanWrite = parent.CanEditChildren;
         }
 
         internal T Get<T>() where T : Attribute

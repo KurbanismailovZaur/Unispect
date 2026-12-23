@@ -25,17 +25,22 @@ namespace Unispect.Editor
             string name = attribute.GetType().Name.Replace("Attribute", "");
             void Error(string message) => problem($"[{name}] {message}");
 
-            void Source(string member, Type expected = null)
+            Type Source(string member, Type expected = null)
             {
                 MemberInfo source = MemberCache.Resolve(owner, member);
                 if (source == null)
                 {
                     Error($"cannot read '{member}' on {owner.Name}.");
-                    return;
+                    return null;
                 }
                 Type actual = MemberCache.TypeOf(source);
-                if (expected != null && !expected.IsAssignableFrom(actual) && !actual.IsAssignableFrom(expected))
+                if (expected != null && !expected.IsAssignableFrom(actual) && !actual.IsAssignableFrom(expected) &&
+                    Nullable.GetUnderlyingType(actual) != expected)
+                {
                     Error($"'{member}' must provide {expected.Name}.");
+                    return null;
+                }
+                return actual;
             }
 
             void Action(MethodInfo method)
@@ -47,13 +52,14 @@ namespace Unispect.Editor
             switch (attribute)
             {
                 case DropdownAttribute dropdown:
-                    Source(dropdown.Values, typeof(IEnumerable));
+                    var values = Source(dropdown.Values, typeof(IEnumerable));
+                    if (values == typeof(string))
+                        Error($"'{dropdown.Values}' must provide a sequence of values, not a string.");
+                    else if (values != null && !CompatibleOptions(values, ElementType(type)))
+                        Error($"'{dropdown.Values}' must provide choices of type {ElementType(type).Name}.");
                     break;
                 case AssetDropdownAttribute:
-                    Type element = type.IsArray ? type.GetElementType() :
-                        type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>) ?
-                            type.GetGenericArguments()[0] : type;
-                    if (!typeof(Object).IsAssignableFrom(element))
+                    if (!typeof(Object).IsAssignableFrom(ElementType(type)))
                         Error("expects Unity object references.");
                     break;
                 case SliderAttribute slider:
@@ -96,7 +102,7 @@ namespace Unispect.Editor
                     Error("expects a string.");
                     break;
                 case InfoBoxAttribute info when !string.IsNullOrEmpty(info.VisibleIf):
-                    Source(info.VisibleIf);
+                    Source(info.VisibleIf, typeof(bool));
                     break;
                 case TypeFilterAttribute filter:
                     Source(filter.Method, typeof(IEnumerable<Type>));
@@ -132,6 +138,27 @@ namespace Unispect.Editor
                     }
                     break;
             }
+        }
+
+        private static Type ElementType(Type type) => type.IsArray ? type.GetElementType() :
+            MemberNode.IsList(type) ? type.GetGenericArguments()[0] : type;
+
+        // Не вызываем пользовательский код при проверке сигнатуры источника.
+        // Для нетипизированных списков конкретное значение проверяет сам контрол.
+        private static bool CompatibleOptions(Type source, Type field)
+        {
+            var sequences = source.GetInterfaces().Prepend(source).Where(t =>
+                t.IsGenericType && t.GetGenericTypeDefinition() == typeof(IEnumerable<>)).Take(2).ToArray();
+            if (sequences.Length != 1) return true;
+            Type item = sequences[0].GetGenericArguments()[0];
+            if (item.IsGenericType && item.GetGenericTypeDefinition() == typeof(DropdownItem<>))
+                item = item.GetGenericArguments()[0];
+            else if (typeof(IDropdownItem).IsAssignableFrom(item))
+                return true;
+            field = Nullable.GetUnderlyingType(field) ?? field;
+            item = Nullable.GetUnderlyingType(item) ?? item;
+            // Например, объект может одновременно реализовать IAbility и наследовать ScriptableObject.
+            return !item.IsSealed || field.IsAssignableFrom(item);
         }
     }
 }

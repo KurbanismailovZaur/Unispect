@@ -68,6 +68,7 @@ namespace Unispect.Editor
                 var nodes = Nodes().ToArray();
                 var first = nodes.FirstOrDefault();
                 if (first == null) return root;
+                Func<bool> syncToggle = null;
 
                 if (layout is GroupLayout.Box or GroupLayout.Tabs or GroupLayout.Toggle or GroupLayout.Foldout)
                 {
@@ -100,17 +101,29 @@ namespace Unispect.Editor
                         else
                         {
                             var node = first.Parent?.Child(field) ?? _session.Root(field);
-                            var toggle = new Toggle(first.Resolve(_title));
+                            var toggle = new Toggle(first.Resolve(_title)) {name = "usp-toggle:" + node.Path};
                             toggle.AddToClassList("usp-group-head");
-                            toggle.SetEnabled(node.CanWrite);
                             root.Add(toggle);
-                            toggle.RegisterValueChangedCallback(evt => node.Set(_ => evt.newValue, "Toggle " + _name));
-                            _session.BindRefresh(toggle, () =>
+                            _session.AddIssues(node, root);
+                            bool SyncToggle()
                             {
-                                toggle.showMixedValue = node.IsMixed;
+                                var state = Conditions.Evaluate(node, requireWritable: false);
+                                toggle.SetEnabled(node.CanWrite && state.Enabled);
+                                toggle.tooltip = state.Reason ?? "";
                                 toggle.SetValueWithoutNotify((bool)node.Read(0));
-                                body.SetEnabled(!node.IsMixed && toggle.value);
+                                toggle.showMixedValue = node.IsMixed;
+                                body.SetEnabled(state.Enabled && !toggle.showMixedValue && toggle.value);
+                                return state.Visible;
+                            }
+                            toggle.RegisterValueChangedCallback(evt =>
+                            {
+                                if (!_session.Alive || evt.target != toggle) return;
+                                // Данные могут измениться между отрисовкой и кликом.
+                                if (toggle.enabledInHierarchy && Conditions.Evaluate(node).Enabled)
+                                    node.Set(_ => evt.newValue, "Toggle " + _name);
+                                SyncToggle();
                             });
+                            syncToggle = SyncToggle;
                         }
                         root.Add(body);
                     }
@@ -150,7 +163,8 @@ namespace Unispect.Editor
                 if (_name != "")
                 {
                     _session.BindRefresh(root, () => root.style.display =
-                        _session.Query.Length == 0 || nodes.Any(_session.Matches) ? DisplayStyle.Flex : DisplayStyle.None);
+                        (syncToggle == null || syncToggle() || nodes.Any(n => _session.IsRevealed(n.Path))) &&
+                        (_session.Query.Length == 0 || nodes.Any(_session.Matches)) ? DisplayStyle.Flex : DisplayStyle.None);
                 }
                 return root;
             }

@@ -51,8 +51,8 @@ namespace Unispect.Editor
 
         private void Verify(ConditionAttribute rule)
         {
-            if (!rule.PlayMode.HasValue && MemberCache.Resolve(OwnerType, rule.Condition) == null)
-                Problem($"[{RuleName(rule)}] cannot read '{rule.Condition}' on {OwnerType.Name}.");
+            string error = Conditions.Configuration(OwnerType, rule);
+            if (error != null) Problem($"[{RuleName(rule)}] {error}");
         }
 
         private void Verify(OnValueChangedAttribute rule)

@@ -55,6 +55,34 @@ namespace Unispect.Tests
             private static string Message() => "Specific reason";
         }
 
+        private sealed class SourceTypes : ScriptableObject
+        {
+            public int mode = 1;
+            [ShowIf(nameof(mode))] public int booleanMismatch = 0;
+            [ShowIf(nameof(mode), null)] public int nullMismatch = 0;
+            [ShowIf(nameof(mode), 1)] public int validInt = 0;
+            [HideIf(nameof(Maybe), null)] public int nullable = 0;
+            [EnableIf(nameof(Maybe))] public int nullableBool = 0;
+            [InfoBox("Note", VisibleIf = nameof(mode))] public string hint = "";
+            [Dropdown(nameof(Text))] public string badText = "";
+            [Dropdown(nameof(Ids))] public string badItem = "";
+            [Dropdown(nameof(Labels))] public string badLabel = "";
+            [Dropdown(nameof(Ids))] public List<int> validList = new();
+            [Dropdown(nameof(Labels))] public int validLabel = 0;
+            private bool? Maybe => null;
+            private string Text => "not a list";
+            private static int[] Ids() => throw new InvalidOperationException("Do not enumerate.");
+            private DropdownList<int> Labels => throw new InvalidOperationException("Do not load.");
+        }
+
+        private interface IAbility { }
+
+        private sealed class AbilitySource : ScriptableObject, IAbility
+        {
+            [Dropdown(nameof(Abilities))] public ScriptableObject selected = null;
+            private IEnumerable<IAbility> Abilities => new IAbility[] {this};
+        }
+
         private sealed class Host
         {
             [RequiredGet(IncludeSelf = false, InChildren = true, IncludeInactive = true)]
@@ -162,6 +190,44 @@ namespace Unispect.Tests
             {
                 Object.DestroyImmediate(target);
             }
+        }
+
+        [Test]
+        public void IncompatibleSourcesAreReportedWithoutRunningOptionGetters()
+        {
+            var target = ScriptableObject.CreateInstance<SourceTypes>();
+            try
+            {
+                var issues = UnispectValidator.Check(target);
+                CollectionAssert.AreEquivalent(
+                    new[] {"booleanMismatch", "nullMismatch", "hint", "badText", "badItem", "badLabel"},
+                    issues.Select(i => i.Path));
+                Assert.That(issues.All(i => i.Rule == "Configuration"), Is.True);
+                using var source = new SerializedObject(target);
+                using var session = new InspectorSession(source);
+                var node = session.Root(typeof(SourceTypes).GetField(nameof(SourceTypes.booleanMismatch)));
+                var state = Conditions.Evaluate(node);
+                Assert.That(state.Visible, Is.True);
+                Assert.That(state.Enabled, Is.False);
+                Assert.That(state.Reason, Does.Contain("Int32"));
+            }
+            finally { Object.DestroyImmediate(target); }
+        }
+
+        [Test]
+        public void InterfaceChoicesCanAlsoBeAssignableUnityObjects()
+        {
+            var target = ScriptableObject.CreateInstance<AbilitySource>();
+            try
+            {
+                target.selected = target;
+                Assert.That(UnispectValidator.Check(target), Is.Empty);
+                using var source = new SerializedObject(target);
+                using var session = new InspectorSession(source);
+                var node = session.Root(typeof(AbilitySource).GetField(nameof(AbilitySource.selected)));
+                Assert.That(ChoiceField.TryCreate(node, "Choice", out _), Is.True);
+            }
+            finally { Object.DestroyImmediate(target); }
         }
 
         [Test]

@@ -8,6 +8,26 @@ namespace Unispect.Tests
     [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
     public sealed partial class CollectionSubject : ScriptableObject
     {
+        public sealed class MutableKey
+        {
+            public int id;
+            public override bool Equals(object obj) => obj is MutableKey other && other.id == id;
+            public override int GetHashCode() => id;
+        }
+
+        public struct OuterKey
+        {
+            public MutableKey part;
+            [InlineEditor] public ScriptableObject details;
+            public int index;
+            public override bool Equals(object obj) => obj is OuterKey other &&
+                Equals(part, other.part) && index == other.index;
+            public override int GetHashCode() => (part?.GetHashCode() ?? 0) * 31 + index;
+        }
+
+        [ShowInInspector] public Dictionary<MutableKey, int> ClassKeys { get; set; } = new();
+        [ShowInInspector] public Dictionary<OuterKey, int> StructKeys { get; set; } = new();
+
         [Serializable]
         public struct Group
         {

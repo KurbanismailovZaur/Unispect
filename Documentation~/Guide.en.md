@@ -1,6 +1,6 @@
-# Unispect 1.0.0 for Unity 6.7
+# Unispect 1.0.1 for Unity 6.7
 
-[Overview](../README.md) · [Русский](Guide.ru.md) · [Open in Notion](https://app.notion.com/p/Unispect-English-43fb35befbee8129bb30fe1ca9efe6d8)
+[Overview](../README.md) · [Русский](Guide.ru.md) · [Open in Notion](https://app.notion.com/p/Unispect-English-43fb35befbee81cea3d9d2c8d317bcd4)
 
 Place member snippets in a MonoBehaviour or ScriptableObject with `using UnityEngine;` and `using Unispect;`. Put editor extensions in an Editor-only assembly.
 
@@ -21,13 +21,13 @@ Install the package, build a working inspector and try the seven examples in Uni
 
 ### Installation and assemblies
 
-Unispect 1.0.0 requires Unity 6.7 (6000.7) or later. Run this command in the project folder with the OpenUPM CLI installed.
+Unispect 1.0.1 requires Unity 6.7 (6000.7) or later. Run this command in the project folder with the OpenUPM CLI installed.
 
 ```sh
-openupm add com.codomaster.unispect@1.0.0
+openupm add com.codomaster.unispect@1.0.1
 ```
 
-To install from Git, open Window → Package Management → Package Manager, choose Install package from git URL and enter `https://github.com/KurbanismailovZaur/Unispect.git#v1.0.0`. Use one installation method per project.
+To install from Git, open Window → Package Management → Package Manager, choose Install package from git URL and enter `https://github.com/KurbanismailovZaur/Unispect.git#v1.0.1`. Use one installation method per project.
 
 Add `using Unispect;` to your scripts. Projects with assembly definitions need a reference to `Unispect`. Editor extensions also need `Unispect.Editor` in an Editor-only assembly.
 
@@ -157,6 +157,8 @@ Use `HideIf` and `DisableIf` to invert a condition. Mode-specific attributes are
 
 A missing source disables the affected control and produces a configuration issue. When values differ, check the mixed-value indicator before editing all selected objects.
 
+The same rules apply to the checkbox in a toggle group header. Unispect checks the whole selection again when you click. When comparing numbers or enums, pass an explicit value of the matching type. For example, `[ShowIf(nameof(level), 2)]` compares an integer field to 2. A condition without a comparison value expects a Boolean.
+
 ### Labels, units and messages
 
 Keep the stored value in its original unit. A label, unit or color changes its presentation. Use a message to explain the consequence of a setting.
@@ -236,6 +238,8 @@ public Texture2D icon;
 North harbor stores the ID `harbor`. The provider may also return an array or another IEnumerable of compatible values. For long lists the popup supports search. Set `Searchable = false` to hide the search field. When editing multiple targets, only common choices are available.
 
 AssetDropdown uses AssetDatabase filters and optional search folders. It caches the search paths and weak references until the project changes. Override `AssetDropdownAttribute.GetDisplayName` to format the displayed name. `[Required]` or `AllowNone = false` removes the empty choice.
+
+For a text dropdown return `string[]`, a list of strings or `DropdownList<string>`. A single string is an invalid source. The validator checks the declared type without running a user method. For untyped sequences, the control checks each actual value.
 
 ### Scenes, tags, layers, shaders and animation
 
@@ -367,6 +371,8 @@ Unity can retain rows with duplicate or null keys in serialized data while omitt
 `KeyWidth` is a fraction from 0.1 to 0.9. To use the built-in layout, specify Unity’s `[DictionaryDisplay]` without `DictionaryDrawerSettings`.
 
 A reflected dictionary keeps its original comparer when edited. The second example uses a temporary case-insensitive dictionary. Edit one object at a time for dictionaries, since the same row number can refer to unrelated keys.
+
+If a dictionary edited through reflection uses a class as a key, changing a field of an existing key could break lookup by hash. Nested fields of that key are read-only, including fields of objects referenced by a struct key. Replace the whole key with a distinct value. Unispect checks the replacement before changing the dictionary.
 
 ![Dictionary showing a duplicate key](Images/Dictionary.png)
 

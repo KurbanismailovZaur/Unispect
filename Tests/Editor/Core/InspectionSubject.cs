@@ -9,7 +9,8 @@ namespace Unispect.Tests
         private bool Allowed() => true;
     }
 
-    [HideMonoScript, DeclareFoldoutGroup("Advanced")]
+    [HideMonoScript, DeclareFoldoutGroup("Advanced"), DeclareToggleGroup("Dash", nameof(hasDash)),
+     DeclareToggleGroup("Limits", nameof(useLimits))]
     internal sealed class InspectionSubject : InspectionParent
     {
         [Serializable]
@@ -25,6 +26,12 @@ namespace Unispect.Tests
         }
 
         public bool available;
+        public bool showDash = true;
+        [Group("Dash"), ShowIf(nameof(showDash)), EnableIf(nameof(available))]
+        public bool hasDash = false;
+        [Group("Dash")] public int cooldown = 3;
+        [Group("Limits"), ReadOnly, ShowIf(nameof(showDash))] public bool useLimits = true;
+        [Group("Limits")] public int limit = 5;
 
         [EnableIf(nameof(available)), OnValueChanged(nameof(Observe)), ValidateInput(nameof(ValidateAmount))]
         public int amount = 1;

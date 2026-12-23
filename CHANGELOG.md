@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 (2026-12-23)
+
+- Keep nested fields of reference keys read-only in dictionaries edited through reflection. Check replacement keys against the existing comparer before committing a change.
+- Respect visibility and edit conditions on toggle group headers across the entire selection. Recheck permissions before writing.
+- Report incompatible comparisons, dropdown sources and visibility flags in validation results.
+- Cover the fixes with nine additional Edit Mode test cases.
+
 ## 1.0.0 (2026-12-23)
 
 - Build UI Toolkit inspectors for MonoBehaviours, ScriptableObjects and editor windows.

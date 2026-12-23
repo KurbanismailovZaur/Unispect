@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using Unispect.Editor;
 using UnityEditor;
+using UnityEngine.UIElements;
 using Subject = Unispect.Tests.CollectionSubject;
 
 namespace Unispect.Tests
@@ -13,6 +14,53 @@ namespace Unispect.Tests
         {
             public bool Equals(string a, string b) => a?.Split(' ')[0] == b?.Split(' ')[0];
             public int GetHashCode(string text) => text.Split(' ')[0].GetHashCode();
+        }
+
+        [Test]
+        public void ReflectedKeyCannotBeMutatedBeforeCheckingForDuplicates()
+        {
+            var a = new Subject.MutableKey {id = 1};
+            var b = new Subject.MutableKey {id = 2};
+            First.ClassKeys.Add(a, 10);
+            First.ClassKeys.Add(b, 20);
+            var key = Inspect(nameof(Subject.ClassKeys)).Node.DictionaryPart(0, true);
+            var id = key.Child(typeof(Subject.MutableKey).GetField(nameof(Subject.MutableKey.id)));
+            id.Set(_ => 2, "Change key field");
+            Assert.That(id.CanWrite, Is.False);
+            Assert.That(a.id, Is.EqualTo(1));
+            Assert.That(First.ClassKeys[a], Is.EqualTo(10));
+            Assert.Throws<ArgumentException>(() => key.Set(_ => b, "Replace with duplicate"));
+            Assert.That(First.ClassKeys[b], Is.EqualTo(20));
+            var c = new Subject.MutableKey {id = 3};
+            key.Set(_ => c, "Replace entire key");
+            Assert.That(First.ClassKeys.ContainsKey(a), Is.False);
+            Assert.That(First.ClassKeys[c], Is.EqualTo(10));
+        }
+
+        [Test]
+        public void StructKeysKeepValueEditsButProtectNestedReferences()
+        {
+            var part = new Subject.MutableKey {id = 1};
+            First.StructKeys.Add(new Subject.OuterKey {part = part, index = 7}, 20);
+            var key = Inspect(nameof(Subject.StructKeys)).Node.DictionaryPart(0, true);
+            var child = key.Child(typeof(Subject.OuterKey).GetField(nameof(Subject.OuterKey.part)));
+            var id = child.Child(typeof(Subject.MutableKey).GetField(nameof(Subject.MutableKey.id)));
+            id.Set(_ => 2, "Change nested key field");
+            Assert.That(part.id, Is.EqualTo(1));
+            key.Child(typeof(Subject.OuterKey).GetField(nameof(Subject.OuterKey.index)))
+                .Set(_ => 9, "Change index");
+            Assert.That(First.StructKeys[new Subject.OuterKey {part = part, index = 9}], Is.EqualTo(20));
+        }
+
+        [Test]
+        public void InlineDetailsOfAnObjectInAKeyCannotEditTheReferencedAsset()
+        {
+            First.StructKeys.Add(new Subject.OuterKey {details = First, index = 7}, 20);
+            var key = Inspect(nameof(Subject.StructKeys)).Node.DictionaryPart(0, true);
+            var child = key.Child(typeof(Subject.OuterKey).GetField(nameof(Subject.OuterKey.details)));
+            var root = InlineObject.Wrap(child, new VisualElement(), child.Get<InlineEditorAttribute>());
+            Assert.That(child.CanWrite, Is.True);
+            Assert.That(root.Q<Foldout>().enabledSelf, Is.False);
         }
 
         [Test]

@@ -85,6 +85,79 @@ namespace Unispect.Tests
         }
 
         [Test]
+        public void ToggleGroupRechecksAllOwnersImmediatelyBeforeWriting()
+        {
+            _b.available = true;
+            Select(_a, _b);
+            var window = ScriptableObject.CreateInstance<InspectionTestWindow>();
+            try
+            {
+                window.ShowUtility();
+                var panel = InspectorGroups.Build(_session, typeof(InspectionSubject), null,
+                    new[] {Node("hasDash"), Node("cooldown")}, false);
+                window.rootVisualElement.Add(panel);
+                var toggle = panel.Q<Toggle>(className: "usp-group-head");
+                Assert.That(toggle.enabledInHierarchy, Is.True);
+                _b.available = false;
+                toggle.value = true;
+                Assert.That(_a.hasDash || _b.hasDash || toggle.value, Is.False);
+                Assert.That(toggle.enabledSelf, Is.False);
+                Assert.That(toggle.tooltip, Does.Contain("1 of 2"));
+                _b.available = true;
+                _session.Flush();
+                Assert.That(toggle.enabledSelf, Is.True);
+                toggle.value = true;
+                Assert.That(_a.hasDash && _b.hasDash, Is.True);
+                Undo.PerformUndo();
+                _session.Flush();
+                Assert.That(_a.hasDash || _b.hasDash || toggle.value, Is.False);
+                _b.showDash = false;
+                _session.Flush();
+                Assert.That(toggle.enabledSelf, Is.False);
+                _a.showDash = false;
+                _session.Flush();
+                Assert.That(toggle.parent.style.display.value, Is.EqualTo(DisplayStyle.None));
+            }
+            finally { window.Close(); }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ToggleGroupIsLockedWhenAnyOwnerDisallowsEditing(bool reversed)
+        {
+            Select(reversed ? _b : _a, reversed ? _a : _b);
+            var root = InspectorGroups.Build(_session, typeof(InspectionSubject), null,
+                new[] {Node("hasDash"), Node("cooldown")}, false);
+            Assert.That(root.Q<Toggle>(className: "usp-group-head").enabledSelf, Is.False);
+        }
+
+        [Test]
+        public void ReadOnlyGroupChecksEveryOwnerBeforeAllowingChildEdits()
+        {
+            Select(_a, _b);
+            var window = ScriptableObject.CreateInstance<InspectionTestWindow>();
+            try
+            {
+                window.ShowUtility();
+                var root = InspectorGroups.Build(_session, typeof(InspectionSubject), null,
+                    new[] {Node("useLimits"), Node("limit")}, false);
+                window.rootVisualElement.Add(root);
+                var toggle = root.Q<Toggle>(className: "usp-group-head");
+                var field = root.Q<VisualElement>("usp:limit");
+                Assert.That(toggle.enabledSelf, Is.False);
+                Assert.That(field.enabledInHierarchy, Is.True);
+                _b.showDash = false;
+                _session.Flush();
+                Assert.That(field.enabledInHierarchy, Is.False);
+                _b.showDash = true;
+                _session.Flush();
+                Assert.That(field.enabledInHierarchy, Is.True);
+                Assert.That(toggle.enabledSelf, Is.False);
+            }
+            finally { window.Close(); }
+        }
+
+        [Test]
         public void ReadsPrivateConditionsAndNeverWritesReadOnlyFields()
         {
             Assert.That(Conditions.Evaluate(Node("note")).Enabled, Is.True);

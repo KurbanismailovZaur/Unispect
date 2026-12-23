@@ -8,6 +8,20 @@ namespace Unispect.Editor
 {
     internal static class Conditions
     {
+        internal static string Configuration(Type owner, ConditionAttribute rule)
+        {
+            if (rule.PlayMode.HasValue) return null;
+            var source = MemberCache.Resolve(owner, rule.Condition);
+            if (source == null) return $"cannot read '{rule.Condition}' on {owner?.Name ?? "null"}.";
+            var type = MemberCache.TypeOf(source);
+            var nullable = Nullable.GetUnderlyingType(type);
+            if (rule.Value == null)
+                return type.IsValueType && nullable == null
+                    ? $"'{rule.Condition}' is {type.Name} and cannot be null." : null;
+            return (nullable ?? type).IsInstanceOfType(rule.Value) ? null :
+                $"'{rule.Condition}' is {type.Name} and cannot be compared to {rule.Value.GetType().Name}.";
+        }
+
         internal readonly struct State
         {
             internal bool Visible { get; }
@@ -21,10 +35,11 @@ namespace Unispect.Editor
             }
         }
 
-        internal static State Evaluate(MemberNode node)
+        internal static State Evaluate(MemberNode node, bool requireWritable = true)
         {
             var conditions = MemberCache.Annotations(node.Member);
-            if (conditions.Length == 0) return new State(true, node.CanWrite);
+            bool writable = !requireWritable || node.CanWrite;
+            if (conditions.Length == 0) return new State(true, writable);
             int visible = 0;
             int enabled = 0;
             for (int i = 0; i < node.Count; i++)
@@ -38,7 +53,10 @@ namespace Unispect.Editor
                     if (condition.PlayMode.HasValue) match = condition.PlayMode.Value == Application.isPlaying;
                     else
                     {
-                        if (!MemberCache.TryRead(node.Owner(i), condition.Condition, out var value, out string error))
+                        var owner = node.Owner(i);
+                        var problem = Configuration(owner?.GetType(), condition);
+                        if (problem != null) return new State(true, false, problem);
+                        if (!MemberCache.TryRead(owner, condition.Condition, out var value, out string error))
                             return new State(true, false, error);
                         if (value is UnityEngine.Object target && !target) value = null;
                         match = Equals(value, condition.Value);
@@ -54,7 +72,7 @@ namespace Unispect.Editor
 
             string reason = node.Count > 1 && visible > 0 && enabled < node.Count
                 ? $"Unavailable for {node.Count - enabled} of {node.Count} selected objects." : null;
-            return new State(visible > 0, enabled == node.Count && node.CanWrite, reason);
+            return new State(visible > 0, enabled == node.Count && writable, reason);
         }
 
         internal static void Bind(MemberNode node, VisualElement row, VisualElement body)

@@ -24,7 +24,7 @@ namespace Unispect.Editor
         internal bool IsMap => KeyType != null;
         internal bool NativeMap { get; private set; }
         internal bool MultipleMaps => IsMap && Node.Count > 1;
-        internal bool Editable => Node.CanWrite && !MultipleMaps;
+        internal bool Editable => Node.CanEditChildren && !MultipleMaps;
         internal bool CanAdd => Editable && !Options.HideAddButton;
         internal bool CanRemove => Editable && !Options.HideRemoveButton;
         internal bool CanReorder => Editable && Options.Draggable && (!IsMap || NativeMap);

@@ -12,6 +12,7 @@ namespace Unispect.Editor
         {
             var root = new VisualElement();
             var foldout = new Foldout {text = "Details", value = options.Expanded};
+            foldout.SetEnabled(node.CanEditChildren);
             root.Add(field);
             root.Add(foldout);
 
