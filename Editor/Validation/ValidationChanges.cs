@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 namespace Unispect.Editor
 {
     [InitializeOnLoad]
-    internal static class ValidationChanges
+    internal static partial class ValidationChanges
     {
         [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
         private static readonly HashSet<string> _paths = new(StringComparer.OrdinalIgnoreCase);
