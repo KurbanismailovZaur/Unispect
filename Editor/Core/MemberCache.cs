@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 namespace Unispect.Editor
 {
     // Кеш хранит только метаданные и открытые делегаты. Целевые объекты в нём не остаются.
-    internal static class MemberCache
+    internal static partial class MemberCache
     {
         internal const BindingFlags Declared = BindingFlags.Instance | BindingFlags.Static |
                                                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;

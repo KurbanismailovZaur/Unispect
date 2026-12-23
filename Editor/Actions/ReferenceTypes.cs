@@ -49,7 +49,7 @@ namespace Unispect.Editor
         }
     }
 
-    internal static class ReferenceTypes
+    internal static partial class ReferenceTypes
     {
         private static readonly Dictionary<(Type, bool), TypeChoice[]> _defaults = new();
 

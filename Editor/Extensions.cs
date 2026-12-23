@@ -51,7 +51,7 @@ namespace Unispect.Editor
         public abstract void Process(InspectionContext context, VisualElement field);
     }
 
-    internal static class Extensions
+    internal static partial class Extensions
     {
         private static InspectorDrawer[] _drawers;
         private static InspectorProcessor[] _processors;

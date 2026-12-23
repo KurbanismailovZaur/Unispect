@@ -175,6 +175,8 @@ namespace Unispect.Editor
     {
         [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
         private static readonly Dictionary<(Type, string, string), string[]> Paths = new();
+        [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+        private static readonly Dictionary<(Type, string), WeakReference<Object>> Assets = new();
 
         static AssetOptions()
         {
@@ -188,7 +190,11 @@ namespace Unispect.Editor
             Clear();
         }
 
-        internal static void Clear() => Paths.Clear();
+        internal static void Clear()
+        {
+            Paths.Clear();
+            Assets.Clear();
+        }
 
         internal static List<ChoiceField.Option> Resolve(Type type, AssetDropdownAttribute attr)
         {
@@ -207,7 +213,12 @@ namespace Unispect.Editor
             var choices = new List<ChoiceField.Option>(paths.Length);
             foreach (var path in paths)
             {
-                var obj = AssetDatabase.LoadAssetAtPath(path, type);
+                if (!Assets.TryGetValue((type, path), out var reference) ||
+                    !reference.TryGetTarget(out var obj) || !obj)
+                {
+                    obj = AssetDatabase.LoadAssetAtPath(path, type);
+                    if (obj) Assets[(type, path)] = new WeakReference<Object>(obj);
+                }
                 if (obj) choices.Add(new ChoiceField.Option(attr.GetDisplayName(obj), obj, path));
             }
             return choices;

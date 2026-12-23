@@ -11,7 +11,7 @@ namespace Unispect.Editor
 {
     // Выполнение принадлежит действию на объектах, а не дереву UI. Перестройка и второй
     // инспектор не должны разрешить повторный запуск уже выполняющегося метода.
-    internal sealed class ActionInvocation
+    internal sealed partial class ActionInvocation
     {
         private static readonly List<ActionInvocation> _active = new();
 

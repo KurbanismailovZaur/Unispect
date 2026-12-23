@@ -152,6 +152,11 @@ namespace Unispect.Editor
                 foreach (var target in Targets)
                     if (target) RecordTarget(target);
             }
+            catch
+            {
+                Undo.RevertAllDownToGroup(group);
+                throw;
+            }
             finally
             {
                 Undo.CollapseUndoOperations(group);

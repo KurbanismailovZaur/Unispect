@@ -10,7 +10,7 @@ using Object = UnityEngine.Object;
 
 namespace Unispect.Editor
 {
-    internal static class InspectorRenderer
+    internal static partial class InspectorRenderer
     {
         private static readonly Dictionary<Type, bool> Decorated = new();
 
