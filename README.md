@@ -2,24 +2,24 @@
 
 Build Unity inspectors with C# attributes and UI Toolkit. Find a duplicate ID across hundreds of rows, compare two selected assets, preview a change of managed reference type or review fixes across a project.
 
-**Unity 6.7+** · [OpenUPM](https://openupm.com/packages/com.codomaster.unispect/) · [Notion documentation](https://app.notion.com/p/mashabela/Unispect-43fb35befbee801bb5eae94d1cd3d6a9) · [Changelog](https://github.com/KurbanismailovZaur/Unispect/blob/v1.0.1/CHANGELOG.md) · [MIT license](https://github.com/KurbanismailovZaur/Unispect/blob/v1.0.1/LICENSE.md)
+**Unity 6.7+** · [OpenUPM](https://openupm.com/packages/com.codomaster.unispect/) · [Notion documentation](https://app.notion.com/p/mashabela/Unispect-43fb35befbee801bb5eae94d1cd3d6a9) · [Changelog](https://github.com/KurbanismailovZaur/Unispect/blob/v1.0.2/CHANGELOG.md) · [MIT license](https://github.com/KurbanismailovZaur/Unispect/blob/v1.0.2/LICENSE.md)
 
-![An editable catalog with two selected rows, a duplicate ID and copy actions](https://raw.githubusercontent.com/KurbanismailovZaur/Unispect/v1.0.1/Documentation~/Images/Tables.png)
+![An editable catalog with two selected rows, a duplicate ID and copy actions](https://raw.githubusercontent.com/KurbanismailovZaur/Unispect/v1.0.2/Documentation~/Images/Tables.png)
 
 ## Documentation
 
 | Language | Notion (workspace access) | Public guide and API |
 | --- | --- | --- |
-| English | [Unispect 1.0.1](https://app.notion.com/p/Unispect-English-43fb35befbee81cea3d9d2c8d317bcd4) | [English guide](https://github.com/KurbanismailovZaur/Unispect/blob/v1.0.1/Documentation~/Guide.en.md) |
-| Русский | [Unispect 1.0.1](https://app.notion.com/p/Unispect-43fb35befbee813c84c8fe588d511569) | [Руководство на русском](https://github.com/KurbanismailovZaur/Unispect/blob/v1.0.1/Documentation~/Guide.ru.md) |
+| English | [Unispect 1.0.2](https://app.notion.com/p/Unispect-English-43fb35befbee817dafdad03e5f30b9a2) | [English guide](https://github.com/KurbanismailovZaur/Unispect/blob/v1.0.2/Documentation~/Guide.en.md) |
+| Русский | [Unispect 1.0.2](https://app.notion.com/p/Unispect-43fb35befbee81249a3ae562ca076b11) | [Руководство на русском](https://github.com/KurbanismailovZaur/Unispect/blob/v1.0.2/Documentation~/Guide.ru.md) |
 
 ## Install
 
 ```sh
-openupm add com.codomaster.unispect@1.0.1
+openupm add com.codomaster.unispect@1.0.2
 ```
 
-You can also install from `https://github.com/KurbanismailovZaur/Unispect.git#v1.0.1` in Package Manager. For projects with assembly definitions, reference `Unispect` in your scripts and `Unispect.Editor` in editor extensions.
+You can also install from `https://github.com/KurbanismailovZaur/Unispect.git#v1.0.2` in Package Manager. For projects with assembly definitions, reference `Unispect` in your scripts and `Unispect.Editor` in editor extensions.
 
 Open **Tools → Unispect → Examples** to try seven interactive examples. Use **View code** to inspect the source and **Reset** to start over.
 
@@ -64,7 +64,7 @@ Enable Burst and repeat an effect to see the issue on its row. Select two weapon
 
 Open **Tools → Unispect → Validator**, choose a scope and select **Scan**. Navigate to a field or preview a batch of fixes. One Undo reverts the serialized target changes recorded by the batch. Save the changes yourself when satisfied.
 
-![Project validation with filters, navigation and repair actions](https://raw.githubusercontent.com/KurbanismailovZaur/Unispect/v1.0.1/Documentation~/Images/Validator.png)
+![Project validation with filters, navigation and repair actions](https://raw.githubusercontent.com/KurbanismailovZaur/Unispect/v1.0.2/Documentation~/Images/Validator.png)
 
 With Unity Pipeline 1.0.0 or later and the editor running, check a project without applying fixes.
 

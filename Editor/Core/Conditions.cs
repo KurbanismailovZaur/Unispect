@@ -35,6 +35,22 @@ namespace Unispect.Editor
             }
         }
 
+        // Меню выбора может пережить изменение доступности поля, родителя или группы.
+        internal static bool CanEdit(MemberNode node)
+        {
+            if (!node.Session.Alive || !node.CanWrite || node.SerializedObject.hasModifiedProperties)
+                return false;
+            for (var current = node; current != null; current = current.Parent)
+            {
+                if (!Evaluate(current).Enabled) return false;
+                if (current.GroupToggles == null) continue;
+                foreach (var toggle in current.GroupToggles)
+                    if (!Evaluate(toggle, false).Enabled || toggle.IsMixed || toggle.Read(0) is not true)
+                        return false;
+            }
+            return true;
+        }
+
         internal static State Evaluate(MemberNode node, bool requireWritable = true)
         {
             var conditions = MemberCache.Annotations(node.Member);

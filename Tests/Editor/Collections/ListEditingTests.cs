@@ -63,6 +63,25 @@ namespace Unispect.Tests
         }
 
         [Test]
+        public void StructuralEditPreservesAnUncommittedArrayCell()
+        {
+            var model = Mixed(nameof(Subject.array));
+            var source = model.Node.SerializedObject;
+            source.FindProperty(nameof(Subject.array)).GetArrayElementAtIndex(0).intValue = 99;
+            var edits = new CollectionEdits(model);
+            Assert.Throws<InvalidOperationException>(() => edits.Add());
+            Assert.That(source.hasModifiedProperties, Is.True);
+            Assert.That(source.FindProperty(nameof(Subject.array)).GetArrayElementAtIndex(0).intValue, Is.EqualTo(99));
+            Assert.That(First.array, Is.EqualTo(new[] {4, 8}));
+            Assert.That(Second.array, Is.EqualTo(new[] {10, 20, 30, 40}));
+            source.ApplyModifiedProperties();
+            model.Refresh();
+            edits.Add();
+            Assert.That(First.array, Is.EqualTo(new[] {99, 8, 0}));
+            Assert.That(Second.array, Is.EqualTo(new[] {99, 20, 30, 40, 0}));
+        }
+
+        [Test]
         public void NonAdjacentRowsMoveAsAnOrderedBlock()
         {
             First.list = Enumerable.Range(0, 8).ToList();

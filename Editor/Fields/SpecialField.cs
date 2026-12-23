@@ -42,15 +42,41 @@ namespace Unispect.Editor
             return true;
         }
 
+        internal static bool CanProvideLimit(Type type)
+        {
+            type = Nullable.GetUnderlyingType(type) ?? type;
+            if (type.IsValueType) return Numeric(type);
+            return type.IsAssignableFrom(typeof(int)) || type.IsAssignableFrom(typeof(float)) ||
+                   type.IsAssignableFrom(typeof(double)) || type.IsAssignableFrom(typeof(decimal)) ||
+                   type.IsAssignableFrom(typeof(long)) || type.IsAssignableFrom(typeof(ulong)) ||
+                   type.IsAssignableFrom(typeof(uint)) || type.IsAssignableFrom(typeof(short)) ||
+                   type.IsAssignableFrom(typeof(ushort)) || type.IsAssignableFrom(typeof(sbyte)) ||
+                   type.IsAssignableFrom(typeof(byte));
+        }
+
+        private static bool Numeric(Type type)
+        {
+            int code = (int)Type.GetTypeCode(type);
+            return !type.IsEnum && code >= (int)TypeCode.SByte && code <= (int)TypeCode.Decimal;
+        }
+
         private static VisualElement SliderField(MemberNode node, string label, SliderAttribute settings, Action<object> set)
         {
             bool updating = false;
             float Limit(int target, string member, float fallback)
             {
-                if (string.IsNullOrEmpty(member)) return fallback;
-                if (!MemberCache.TryRead(node.Owner(target), member, out var value, out string error))
-                    throw new ArgumentException(error);
-                return Convert.ToSingle(value);
+                float limit = fallback;
+                if (!string.IsNullOrEmpty(member))
+                {
+                    if (!MemberCache.TryRead(node.Owner(target), member, out var value, out string error))
+                        throw new ArgumentException(error);
+                    if (value == null || !Numeric(value.GetType()))
+                        throw new ArgumentException($"'{member}' must provide a numeric limit.");
+                    limit = Convert.ToSingle(value);
+                }
+                if (float.IsNaN(limit) || float.IsInfinity(limit))
+                    throw new ArgumentException("Slider limits must be finite.");
+                return limit;
             }
 
             (float low, float high) Range()
@@ -132,7 +158,8 @@ namespace Unispect.Editor
         {
             bool integer = node.ValueType == typeof(Vector2Int);
             if (!integer && node.ValueType != typeof(Vector2)) throw new ArgumentException("MinMaxSlider expects Vector2 or Vector2Int.");
-            if (!(settings.Max > settings.Min)) throw new ArgumentException("The upper limit must exceed the lower limit.");
+            if (!(settings.Max > settings.Min) || float.IsInfinity(settings.Min) || float.IsInfinity(settings.Max))
+                throw new ArgumentException("Limits must be finite and the upper limit must exceed the lower limit.");
             int floor = Mathf.CeilToInt(settings.Min), ceiling = Mathf.FloorToInt(settings.Max);
             if (integer && floor > ceiling) throw new ArgumentException("The interval must include an integer.");
             var controls = Theme.Box("usp-control");

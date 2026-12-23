@@ -32,6 +32,8 @@ namespace Unispect.Editor
         internal SerializedObject SerializedObject => Session.SerializedObject;
         internal SerializedProperty Property => _canSerialize && Session.Alive ? SerializedObject.FindProperty(Path) : null;
         internal bool CanWrite { get; }
+        internal List<MemberNode> GroupToggles { get; private set; }
+        internal void RequireToggle(MemberNode toggle) => (GroupToggles ??= new List<MemberNode>()).Add(toggle);
         // Ссылочный ключ нельзя менять на месте, иначе изменится его хеш до проверки дубликатов.
         // Полная замена проходит через DictionaryAccess. Это касается и ссылок внутри структур.
         internal bool CanEditChildren => CanWrite && (!_insideReflectedKey || ValueType.IsValueType);
@@ -134,18 +136,29 @@ namespace Unispect.Editor
         internal static bool IsDictionary(Type type) => type.IsGenericType &&
             type.GetGenericTypeDefinition() == typeof(Dictionary<,>);
 
-        internal void Set(Func<int, object> factory, string undoName)
+        // Открытое меню не должно применять ещё не подтверждённые правки инспектора.
+        // Изменения могут затрагивать как само поле, так и источник вариантов или условие.
+        internal void CheckPicker()
         {
-            if (!CanWrite) return;
-            var values = new object[Count];
-            for (int i = 0; i < Count; ++i) values[i] = factory(i);
-            Change(i => Write(i, values[i]), undoName);
+            if (!Session.Alive) throw new InvalidOperationException("The inspector has been closed.");
+            if (SerializedObject.hasModifiedProperties)
+                throw new InvalidOperationException("Finish pending edits and reopen this menu.");
+            SerializedObject.UpdateIfRequiredOrScript();
+            if (!Conditions.CanEdit(this))
+                throw new InvalidOperationException("The field is no longer editable.");
         }
 
-        internal void Change(Action<int> mutate, string undoName, Func<int, bool> changed = null)
+        internal bool Set(Func<int, object> factory, string undoName)
         {
-            if (!CanWrite || !Session.Alive) return;
-            SerializedObject.ApplyModifiedProperties();
+            if (!Conditions.CanEdit(this)) return false;
+            var values = new object[Count];
+            for (int i = 0; i < Count; ++i) values[i] = factory(i);
+            return Change(i => Write(i, values[i]), undoName);
+        }
+
+        internal bool Change(Action<int> mutate, string undoName, Func<int, bool> changed = null)
+        {
+            if (!Conditions.CanEdit(this)) return false;
             Undo.IncrementCurrentGroup();
             int group = Undo.GetCurrentGroup();
             Undo.SetCurrentGroupName(undoName);
@@ -157,6 +170,7 @@ namespace Unispect.Editor
                 InvokeCallbacks(changed);
                 for (int i = 0; i < Count; ++i)
                     if (Targets[i] && (changed == null || changed(i))) RecordTarget(Targets[i]);
+                return true;
             }
             catch
             {

@@ -83,6 +83,21 @@ namespace Unispect.Tests
             private IEnumerable<IAbility> Abilities => new IAbility[] {this};
         }
 
+        private sealed class LimitSources : ScriptableObject
+        {
+            public Vector3 point = Vector3.one;
+            public int index = 2;
+            [Slider(nameof(point), nameof(index))] public float speed = 0;
+            [Slider(nameof(index), nameof(point))] public int distance = 0;
+            [Slider(float.NaN, 1)] public float invalid = 0;
+            [MinMaxSlider(0, float.PositiveInfinity)] public Vector2 span = Vector2.zero;
+            [AnimatorParameter(nameof(index))] public string parameter = "";
+            [Slider(nameof(index), nameof(Max))] public float valid = 0;
+            [Slider(nameof(Min), nameof(index))] public float comparable = 0;
+            private IComparable Min => 0;
+            private double Max => throw new InvalidOperationException("Do not read limits during validation.");
+        }
+
         private sealed class Host
         {
             [RequiredGet(IncludeSelf = false, InChildren = true, IncludeInactive = true)]
@@ -226,6 +241,24 @@ namespace Unispect.Tests
                 using var session = new InspectorSession(source);
                 var node = session.Root(typeof(AbilitySource).GetField(nameof(AbilitySource.selected)));
                 Assert.That(ChoiceField.TryCreate(node, "Choice", out _), Is.True);
+            }
+            finally { Object.DestroyImmediate(target); }
+        }
+
+        [Test]
+        public void InvalidSliderAndAnimatorSourcesAreConfigurationIssues()
+        {
+            var target = ScriptableObject.CreateInstance<LimitSources>();
+            try
+            {
+                var issues = UnispectValidator.Check(target);
+                CollectionAssert.AreEquivalent(new[] {"speed", "distance", "invalid", "span", "parameter"},
+                    issues.Select(i => i.Path));
+                Assert.That(issues.All(i => i.Rule == "Configuration"), Is.True);
+                using var source = new SerializedObject(target);
+                using var session = new InspectorSession(source);
+                var node = session.Root(typeof(LimitSources).GetField(nameof(LimitSources.comparable)));
+                Assert.That(SpecialField.TryCreate(node, "Value", out _), Is.True);
             }
             finally { Object.DestroyImmediate(target); }
         }

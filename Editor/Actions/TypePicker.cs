@@ -11,6 +11,7 @@ namespace Unispect.Editor
     internal sealed class TypePicker : PopupWindowContent
     {
         private readonly MemberNode _node;
+        private readonly VisualElement _opener;
         private readonly MissingReference _missing;
         private readonly bool _unresolved;
         private readonly List<TypeChoice> _visible = new();
@@ -26,9 +27,11 @@ namespace Unispect.Editor
         private Type _current;
         private ReferenceChange _plan;
 
-        internal TypePicker(MemberNode node, MissingReference missing = null, bool unresolved = false)
+        internal TypePicker(MemberNode node, MissingReference missing = null, bool unresolved = false,
+            VisualElement opener = null)
         {
             _node = node;
+            _opener = opener;
             _missing = missing;
             _unresolved = unresolved;
         }
@@ -136,6 +139,8 @@ namespace Unispect.Editor
                 return;
             try
             {
+                if (_opener != null && (_opener.panel == null || !_opener.enabledInHierarchy))
+                    throw new InvalidOperationException("The field has changed. Reopen this picker.");
                 _plan.Apply(_discard.value);
                 editorWindow?.Close();
             }

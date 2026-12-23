@@ -80,8 +80,14 @@ namespace Unispect.Editor
                     if (!ValidationBridge.CanFix(issue)) continue;
                     var fix = new Button(() =>
                     {
+                        if (!_session.Alive || EditorApplication.isPlayingOrWillChangePlaymode ||
+                            _session.SerializedObject.hasModifiedProperties || node != null && !Conditions.CanEdit(node))
+                        {
+                            box.text = text + "\nFinish pending edits and check field access before applying this fix.";
+                            return;
+                        }
                         ValidationBridge.Fix(issue);
-                        if (_session.Alive)
+                        if (_session.Alive && !_session.SerializedObject.hasModifiedProperties)
                         {
                             _session.SerializedObject.Update();
                             _session.Refresh();

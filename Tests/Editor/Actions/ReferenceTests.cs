@@ -117,6 +117,41 @@ namespace Unispect.Tests
         }
 
         [Test]
+        public void PendingReferenceChangeRechecksTheSecondOwner()
+        {
+            var oldA = _first.ability;
+            var oldB = _second.ability;
+            var pending = new ReferenceChange(Ability, typeof(Frost), true);
+            _second.canSwap = false;
+            Assert.Throws<InvalidOperationException>(pending.Apply);
+            Assert.That(_first.ability, Is.SameAs(oldA));
+            Assert.That(_second.ability, Is.SameAs(oldB));
+        }
+
+        [Test]
+        public void PendingReferenceChangePreservesUncommittedConditions()
+        {
+            var pending = new ReferenceChange(Ability, typeof(Frost), true);
+            _serialized.FindProperty(nameof(ActionTestAsset.canSwap)).boolValue = false;
+            Assert.Throws<InvalidOperationException>(pending.Apply);
+            Assert.That(_serialized.hasModifiedProperties, Is.True);
+            Assert.That(_first.canSwap && _second.canSwap, Is.True);
+            Assert.That(_first.ability, Is.TypeOf<Fire>());
+            Assert.That(_second.ability, Is.TypeOf<Fire>());
+        }
+
+        [Test]
+        public void PendingReferenceChangeCannotWriteInsideAHiddenList()
+        {
+            var list = _session.Root(typeof(ActionTestAsset).GetField(nameof(ActionTestAsset.list)));
+            var pending = new ReferenceChange(list.Element(0), typeof(Frost), true);
+            _first.canSwap = false;
+            Assert.Throws<InvalidOperationException>(pending.Apply);
+            Assert.That(_first.list[0], Is.Null);
+            Assert.That(_second.list[0], Is.Null);
+        }
+
+        [Test]
         public void RechecksFilterBeforeAssignment()
         {
             _first.ability = _second.ability = null;

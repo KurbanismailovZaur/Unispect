@@ -49,8 +49,7 @@ namespace Unispect.Editor
         {
             if (Unchanged)
                 return;
-            if (!_node.Session.Alive || !_node.CanWrite)
-                throw new InvalidOperationException("The field is read-only.");
+            _node.CheckPicker();
             if (_type != null && !ReferenceTypes.Available(_node).Any(choice => choice.Type == _type))
                 throw new InvalidOperationException("The selected type is no longer available.");
             if (_missing != null && !MissingReference.Find(_node, 0).Any(_missing.SameAs))
@@ -65,7 +64,7 @@ namespace Unispect.Editor
             // Не перезаписываем данные, если за время выбора изменился состав полей.
             var latest = new ReferenceChange(_node, _type, _keep, _missing);
             if (!_sources.SequenceEqual(latest._sources) || !Lost.SequenceEqual(latest.Lost) ||
-                !Kept.SequenceEqual(latest.Kept) || _node.IsManaged &&
+                !Kept.SequenceEqual(latest.Kept) ||
                 _plans.Where((plan, index) => !plan.SameSource(latest._plans[index])).Any())
                 throw new InvalidOperationException("The reference has changed. Review the new values first.");
             if (_missing != null && Kept.Count == 0)
@@ -73,7 +72,9 @@ namespace Unispect.Editor
 
             // Если один из конструкторов завершится с ошибкой, ни одна цель не изменится.
             object[] values = latest._plans.Select(plan => plan.Create()).ToArray();
-            _node.Set(index => values[index], _missing != null ? "Recover reference" : "Change reference type");
+            _node.CheckPicker();
+            if (!_node.Set(index => values[index], _missing != null ? "Recover reference" : "Change reference type"))
+                throw new InvalidOperationException("The field is no longer editable.");
             _missing?.CompleteRecovery(_node);
         }
     }

@@ -100,7 +100,10 @@ namespace Unispect.Editor
                             root.Add(new HelpBox($"Expected a boolean member '{toggleName}'.", HelpBoxMessageType.Error));
                         else
                         {
-                            var node = first.Parent?.Child(field) ?? _session.Root(field);
+                            var node = nodes.FirstOrDefault(n => n.Member == field) ??
+                                first.Parent?.Child(field) ?? _session.Root(field);
+                            foreach (var child in nodes)
+                                if (child != node) child.RequireToggle(node);
                             var toggle = new Toggle(first.Resolve(_title)) {name = "usp-toggle:" + node.Path};
                             toggle.AddToClassList("usp-group-head");
                             root.Add(toggle);

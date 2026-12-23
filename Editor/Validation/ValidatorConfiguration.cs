@@ -43,6 +43,19 @@ namespace Unispect.Editor
                 return actual;
             }
 
+            void Limit(string member, float fallback)
+            {
+                if (string.IsNullOrEmpty(member))
+                {
+                    if (float.IsNaN(fallback) || float.IsInfinity(fallback))
+                        Error("the limits must be finite.");
+                    return;
+                }
+                Type limit = Source(member);
+                if (limit != null && !SpecialField.CanProvideLimit(limit))
+                    Error($"'{member}' must provide a numeric limit, found {limit.Name}.");
+            }
+
             void Action(MethodInfo method)
             {
                 string problem = ActionAwaiter.Unsupported(method) ?? ActionArguments.Unsupported(method);
@@ -65,17 +78,17 @@ namespace Unispect.Editor
                 case SliderAttribute slider:
                     if (type != typeof(float) && type != typeof(int))
                         Error("expects int or float.");
-                    if (!string.IsNullOrEmpty(slider.MinMember))
-                        Source(slider.MinMember);
-                    if (!string.IsNullOrEmpty(slider.MaxMember))
-                        Source(slider.MaxMember);
-                    if (slider.MinMember == null && slider.MaxMember == null && slider.Min > slider.Max)
+                    Limit(slider.MinMember, slider.Min);
+                    Limit(slider.MaxMember, slider.Max);
+                    if (string.IsNullOrEmpty(slider.MinMember) && string.IsNullOrEmpty(slider.MaxMember) &&
+                        slider.Min > slider.Max)
                         Error("minimum exceeds maximum.");
                     break;
                 case MinMaxSliderAttribute range:
                     if (type != typeof(Vector2) && type != typeof(Vector2Int))
                         Error("expects Vector2 or Vector2Int.");
-                    if (!(range.Min < range.Max) || type == typeof(Vector2Int) &&
+                    if (!(range.Min < range.Max) || float.IsInfinity(range.Min) || float.IsInfinity(range.Max) ||
+                        type == typeof(Vector2Int) &&
                         Mathf.CeilToInt(range.Min) > Mathf.FloorToInt(range.Max))
                         Error("the limits must increase and include a valid value.");
                     break;
@@ -88,7 +101,16 @@ namespace Unispect.Editor
                         Error("expects a name or a property ID.");
                     break;
                 case AnimatorParameterAttribute animator:
-                    Source(animator.Animator);
+#if UNISPECT_ANIMATION
+                    var provider = Source(animator.Animator);
+                    if (provider != null &&
+                        !provider.IsAssignableFrom(typeof(Animator)) && !typeof(Animator).IsAssignableFrom(provider) &&
+                        !provider.IsAssignableFrom(typeof(RuntimeAnimatorController)) &&
+                        !typeof(RuntimeAnimatorController).IsAssignableFrom(provider))
+                        Error($"'{animator.Animator}' must provide an Animator or RuntimeAnimatorController.");
+#else
+                    Error("requires the Animation module.");
+#endif
                     if (type != typeof(string) && type != typeof(int))
                         Error("expects a name or a parameter hash.");
                     break;

@@ -12,15 +12,44 @@ namespace Unispect.Editor
     {
         private readonly MemberNode _node;
         private readonly List<ChoiceField.Option> _options;
+        private readonly Func<List<ChoiceField.Option>> _reload;
+        private readonly VisualElement _opener;
+        private readonly object[] _original;
         private readonly float _width;
         private readonly bool _searchable;
 
-        internal ChoicePopup(MemberNode node, List<ChoiceField.Option> options, float width, bool searchable)
+        internal ChoicePopup(MemberNode node, Func<List<ChoiceField.Option>> reload, float width,
+            bool searchable, VisualElement opener = null)
         {
             _node = node;
-            _options = options;
+            _reload = reload;
+            _opener = opener;
+            _options = reload();
+            _original = Enumerable.Range(0, node.Count).Select(node.Read).ToArray();
             _width = Mathf.Clamp(width, 270, 560);
             _searchable = searchable;
+        }
+
+        internal void Apply(ChoiceField.Option item)
+        {
+            if (_opener != null && (_opener.panel == null || !_opener.enabledInHierarchy))
+                throw new InvalidOperationException("The field is no longer editable.");
+            _node.CheckPicker();
+            for (int i = 0; i < _node.Count; ++i)
+                if (!Equals(_original[i], _node.Read(i)))
+                    throw new InvalidOperationException("The field has changed. Reopen this menu.");
+
+            // Список мог измениться на второй цели. Для индексов сцен важен и путь.
+            foreach (var current in _reload())
+            {
+                if (!Equals(item.Value, current.Value) || item.Text != current.Text || item.Hint != current.Hint ||
+                    current.Value is UnityEngine.Object asset && !asset) continue;
+                _node.CheckPicker();
+                if (!_node.Set(_ => current.Value, "Choose " + _node.Label))
+                    throw new InvalidOperationException("The field is no longer editable.");
+                return;
+            }
+            throw new InvalidOperationException("This choice is no longer available. Reopen this menu.");
         }
 
         public override Vector2 GetWindowSize() =>
@@ -34,12 +63,24 @@ namespace Unispect.Editor
             var shown = new List<ChoiceField.Option>(_options);
             var list = new ListView {itemsSource = shown, fixedItemHeight = 25, selectionType = SelectionType.Single};
             list.style.flexGrow = 1;
+            var error = new HelpBox("", HelpBoxMessageType.Warning);
+            error.style.display = DisplayStyle.None;
+            root.Add(error);
             void Choose(int index)
             {
-                if (!_node.Session.Alive || index < 0 || index >= shown.Count) return;
-                var item = shown[index];
-                editorWindow.Close();
-                _node.Set(_ => item.Value, "Choose " + _node.Label);
+                if (index < 0 || index >= shown.Count || !list.enabledSelf) return;
+                try
+                {
+                    Apply(shown[index]);
+                    editorWindow?.Close();
+                }
+                catch (Exception ex)
+                {
+                    list.SetEnabled(false);
+                    list.style.display = DisplayStyle.None;
+                    error.text = ex.GetBaseException().Message;
+                    error.style.display = DisplayStyle.Flex;
+                }
             }
 
             list.makeItem = () =>

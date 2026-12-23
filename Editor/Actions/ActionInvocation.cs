@@ -97,10 +97,7 @@ namespace Unispect.Editor
 
         internal static bool Allowed(MemberNode node, MemberNode action)
         {
-            if (!node.Session.Alive || !Conditions.Evaluate(action).Enabled) return false;
-            for (var current = node; current != null; current = current.Parent)
-                if (current != action && !Conditions.Evaluate(current).Enabled) return false;
-            return true;
+            return Conditions.CanEdit(node) && (node == action || Conditions.CanEdit(action));
         }
 
         internal static ActionInvocation Start(MemberNode node, MethodInfo method, object[] arguments, string title)
@@ -125,7 +122,7 @@ namespace Unispect.Editor
                     if (parameters[i].ParameterType == typeof(CancellationToken))
                         values[i] = job._cancellation.Token;
 
-                node.Change(index =>
+                bool applied = node.Change(index =>
                 {
                     if (job.Error != null || job.Stopping || method.IsStatic && index != 0)
                         return;
@@ -171,6 +168,7 @@ namespace Unispect.Editor
                         pending.Add(Task.FromException(job.Error));
                     }
                 }, title, index => job._invoked[index]);
+                if (!applied) throw new InvalidOperationException("The target is no longer editable.");
             }
             catch (Exception error)
             {

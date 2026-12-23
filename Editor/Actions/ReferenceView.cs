@@ -68,7 +68,7 @@ namespace Unispect.Editor
                 {
                     var recover = new Button { text = "Recover…", name = "usp-recover" };
                     recover.AddToClassList("usp-accent");
-                    recover.clicked += () => PopupWindow.Show(recover.worldBound, new TypePicker(node, source));
+                    recover.clicked += () => PopupWindow.Show(recover.worldBound, new TypePicker(node, source, opener: recover));
                     row.Add(recover);
                 }
                 group.Add(row);
@@ -127,7 +127,7 @@ namespace Unispect.Editor
             bool initialized = false;
             bool revealed = false;
             picker.clicked += () => PopupWindow.Show(picker.worldBound,
-                new TypePicker(node, unresolved: missing.Length != 0));
+                new TypePicker(node, unresolved: missing.Length != 0, opener: picker));
             foldout.RegisterValueChangedCallback(evt =>
             {
                 if (evt.target != foldout)

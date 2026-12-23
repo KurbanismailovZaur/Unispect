@@ -37,7 +37,7 @@ namespace Unispect.Editor
                     throw new ArgumentException("AssetDropdown requires an asset reference.");
                 load = () => AssetOptions.Resolve(node.ValueType, asset);
             }
-            else if (dropdown != null) load = () => Shared(node, i => Values(node, i, dropdown));
+            else if (dropdown != null) load = () => Options(node, dropdown);
             else if (node.Get<SceneAttribute>() is { } scene) load = () => Scenes(node, scene);
             else if (node.Get<MaterialPropertyAttribute>() is { } material)
                 load = () => Shared(node, i => MaterialOptions(node, i, material.Material));
@@ -51,14 +51,18 @@ namespace Unispect.Editor
 
             var button = new Button {name = "usp-choice", enableRichText = false};
             button.AddToClassList("usp-menu-button");
+            List<Option> Choices()
+            {
+                var options = load();
+                if (asset != null && asset.AllowNone && node.Get<RequiredAttribute>() == null)
+                    options.Insert(0, new Option("None", null));
+                return options;
+            }
             button.clicked += () =>
             {
                 try
                 {
-                    var choices = load();
-                    if (asset != null && asset.AllowNone && node.Get<RequiredAttribute>() == null)
-                        choices.Insert(0, new Option("None", null));
-                    var popup = new ChoicePopup(node, choices, button.worldBound.width, dropdown?.Searchable ?? true);
+                    var popup = new ChoicePopup(node, Choices, button.worldBound.width, dropdown?.Searchable ?? true, button);
                     UnityEditor.PopupWindow.Show(button.worldBound, popup);
                 }
                 catch (Exception ex) { button.text = ex.GetBaseException().Message; }
@@ -102,6 +106,9 @@ namespace Unispect.Editor
             }
             return options;
         }
+
+        internal static List<Option> Options(MemberNode node, DropdownAttribute source) =>
+            Shared(node, i => Values(node, i, source));
 
         private static IEnumerable<Option> Values(MemberNode node, int i, DropdownAttribute source)
         {

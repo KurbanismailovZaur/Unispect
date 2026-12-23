@@ -158,6 +158,71 @@ namespace Unispect.Tests
         }
 
         [Test]
+        public void DirectEditChecksConditionsBeforeInvokingCallbacks()
+        {
+            Select(_a, _b);
+            Node("amount").Set(_ => 31, "Blocked change");
+            Assert.That(_a.amount, Is.EqualTo(1));
+            Assert.That(_b.amount, Is.EqualTo(5));
+            Assert.That(_a.calls + _b.calls, Is.Zero);
+        }
+
+        [Test]
+        public void GroupedEditsRecheckTheToggleAtCommitTime()
+        {
+            _a.hasDash = _b.hasDash = _b.available = true;
+            Select(_a, _b);
+            var node = Node("cooldown");
+            InspectorGroups.Build(_session, typeof(InspectionSubject), null, new[] {Node("hasDash"), node}, false);
+            _b.hasDash = false;
+            node.Set(_ => 20, "Blocked change");
+            Assert.That(_a.cooldown, Is.EqualTo(3));
+            Assert.That(_b.cooldown, Is.EqualTo(3));
+            _b.hasDash = true;
+            node.Set(_ => 20, "Set cooldown");
+            Assert.That(_a.cooldown, Is.EqualTo(20));
+            Assert.That(_b.cooldown, Is.EqualTo(20));
+        }
+
+        [TestCase("condition")]
+        [TestCase("intersection")]
+        [TestCase("external change")]
+        [TestCase("pending source")]
+        [TestCase("pending field")]
+        [TestCase("allowed")]
+        public void DropdownRechecksTheCurrentSelectionWhenCommitting(string scenario)
+        {
+            _b.available = true;
+            Select(_a, _b);
+            var node = Node("chosen");
+            List<ChoiceField.Option> Load() => ChoiceField.Options(node, node.Get<DropdownAttribute>());
+            var option = Load().Single(o => Equals(o.Value, "blue"));
+            var popup = new ChoicePopup(node, Load, 300, true);
+            if (scenario == "condition") _b.canChoose = false;
+            if (scenario == "intersection") _b.available = false;
+            if (scenario == "external change") _b.chosen = "changed";
+            if (scenario == "pending source") _source.FindProperty("available").boolValue = false;
+            if (scenario == "pending field") _source.FindProperty("chosen").stringValue = "typing";
+            if (scenario == "allowed")
+            {
+                popup.Apply(option);
+                Assert.That(_a.chosen, Is.EqualTo("blue"));
+                Assert.That(_b.chosen, Is.EqualTo("blue"));
+                Undo.PerformUndo();
+            }
+            else Assert.Throws<InvalidOperationException>(() => popup.Apply(option));
+            if (scenario.StartsWith("pending"))
+            {
+                Assert.That(_source.hasModifiedProperties, Is.True);
+                Assert.That(_a.available && _b.available, Is.True);
+                if (scenario == "pending field")
+                    Assert.That(_source.FindProperty("chosen").stringValue, Is.EqualTo("typing"));
+            }
+            Assert.That(_a.chosen, Is.EqualTo("all"));
+            Assert.That(_b.chosen, Is.EqualTo(scenario == "external change" ? "changed" : "all"));
+        }
+
+        [Test]
         public void ReadsPrivateConditionsAndNeverWritesReadOnlyFields()
         {
             Assert.That(Conditions.Evaluate(Node("note")).Enabled, Is.True);
@@ -170,6 +235,7 @@ namespace Unispect.Tests
         [Test]
         public void SerializedEditsInvokeCallbackOncePerTargetAndUndoTogether()
         {
+            _b.available = true;
             Select(_a, _b);
             var amount = Node("amount");
             amount.Set(i => 10 + i, "Change numbers");

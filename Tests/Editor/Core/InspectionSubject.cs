@@ -50,7 +50,8 @@ namespace Unispect.Tests
         public Part nested;
         public List<Part> parts = new() {new Part {count = 4}};
 
-        [Dropdown(nameof(Possible))] public string chosen = "all";
+        public bool canChoose = true;
+        [Dropdown(nameof(Possible)), EnableIf(nameof(canChoose))] public string chosen = "all";
         [Slider(0, 10)] public float weight = 3;
         [MinMaxSlider(0, 100)] public Vector2 span = new(1, 10);
         [MinMaxSlider(0, 100)] public Vector2Int counts = new(2, 20);

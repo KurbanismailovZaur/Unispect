@@ -86,6 +86,20 @@ namespace Unispect.Tests
             Assert.That(data.Count, Is.EqualTo(1));
         }
 
+        [Test]
+        public void NativeMapEditsLeavePendingPropertiesUnapplied()
+        {
+            var model = NativeKeys();
+            var source = model.Node.SerializedObject;
+            source.FindProperty(nameof(Subject.edits)).intValue = 9;
+            var edits = new CollectionEdits(model);
+            Assert.Throws<InvalidOperationException>(() => edits.Remove(new[] {0}));
+            Assert.That(source.hasModifiedProperties, Is.True);
+            Assert.That(source.FindProperty(nameof(Subject.edits)).intValue, Is.EqualTo(9));
+            Assert.That(First.edits, Is.Zero);
+            Assert.That(First.keys.Count, Is.EqualTo(2));
+        }
+
         private CollectionModel NativeKeys()
         {
             First.keys.Add("Ruby", 10);

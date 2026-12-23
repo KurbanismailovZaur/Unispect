@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2 (2026-12-23)
+
+- Recheck conditions for every selected object and parent before committing an edit.
+- Reject stale dropdown choices and reference changes. Preserve pending inspector edits.
+- Diagnose invalid slider limits and animator sources, including projects without the Animation module.
+- Extend Edit Mode coverage for mixed selections, group toggles, open menus and Undo.
+
 ## 1.0.1 (2026-12-23)
 
 - Keep nested fields of reference keys read-only in dictionaries edited through reflection. Check replacement keys against the existing comparer before committing a change.

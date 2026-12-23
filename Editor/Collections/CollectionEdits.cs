@@ -46,7 +46,8 @@ namespace Unispect.Editor
                 }
             }
 
-            node.Set(i => results[i], action);
+            if (!node.Set(i => results[i], action))
+                throw new InvalidOperationException("The list is no longer editable.");
             _model.Refresh();
         }
 
@@ -54,8 +55,8 @@ namespace Unispect.Editor
         {
             var node = _model.Node;
             var serialized = node.SerializedObject;
-            if (serialized.hasModifiedProperties)
-                serialized.ApplyModifiedProperties();
+            if (!Conditions.CanEdit(node))
+                throw new InvalidOperationException("The dictionary is no longer editable.");
             using var property = node.Property;
             if (property == null || !property.isArray || property.arraySize != _model.Count)
                 throw new InvalidOperationException("The dictionary changed. Select the rows again.");
@@ -106,7 +107,8 @@ namespace Unispect.Editor
             foreach (var row in append)
                 copy.Add(keys.Next(row.Key), row.Value);
 
-            _model.Node.Set(_ => copy, action);
+            if (!_model.Node.Set(_ => copy, action))
+                throw new InvalidOperationException("The dictionary is no longer editable.");
             _model.Refresh();
         }
 

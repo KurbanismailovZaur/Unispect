@@ -1,6 +1,6 @@
-# Unispect 1.0.1 for Unity 6.7
+# Unispect 1.0.2 for Unity 6.7
 
-[Overview](../README.md) · [Русский](Guide.ru.md) · [Open in Notion](https://app.notion.com/p/Unispect-English-43fb35befbee81cea3d9d2c8d317bcd4)
+[Overview](../README.md) · [Русский](Guide.ru.md) · [Open in Notion](https://app.notion.com/p/Unispect-English-43fb35befbee817dafdad03e5f30b9a2)
 
 Place member snippets in a MonoBehaviour or ScriptableObject with `using UnityEngine;` and `using Unispect;`. Put editor extensions in an Editor-only assembly.
 
@@ -21,13 +21,13 @@ Install the package, build a working inspector and try the seven examples in Uni
 
 ### Installation and assemblies
 
-Unispect 1.0.1 requires Unity 6.7 (6000.7) or later. Run this command in the project folder with the OpenUPM CLI installed.
+Unispect 1.0.2 requires Unity 6.7 (6000.7) or later. Run this command in the project folder with the OpenUPM CLI installed.
 
 ```sh
-openupm add com.codomaster.unispect@1.0.1
+openupm add com.codomaster.unispect@1.0.2
 ```
 
-To install from Git, open Window → Package Management → Package Manager, choose Install package from git URL and enter `https://github.com/KurbanismailovZaur/Unispect.git#v1.0.1`. Use one installation method per project.
+To install from Git, open Window → Package Management → Package Manager, choose Install package from git URL and enter `https://github.com/KurbanismailovZaur/Unispect.git#v1.0.2`. Use one installation method per project.
 
 Add `using Unispect;` to your scripts. Projects with assembly definitions need a reference to `Unispect`. Editor extensions also need `Unispect.Editor` in an Editor-only assembly.
 
@@ -217,6 +217,8 @@ Change Max Speed to 8. The slider picks up the new limit. For multiple objects t
 
 `EnumToggleButtons` displays an option for each enum value. Keep labels short when the inspector is narrow.
 
+A dynamic slider limit must return a finite number. The validator checks the source signature without running your code. For a property typed as an interface such as `IComparable`, the inspector checks the returned value when drawing the control.
+
 ### Dropdown and AssetDropdown
 
 Use `Dropdown` for values that come from code. Use `AssetDropdown` when a designer must pick a Unity asset from the project.
@@ -241,6 +243,8 @@ AssetDropdown uses AssetDatabase filters and optional search folders. It caches 
 
 For a text dropdown return `string[]`, a list of strings or `DropdownList<string>`. A single string is an invalid source. The validator checks the declared type without running a user method. For untyped sequences, the control checks each actual value.
 
+Unispect checks the shared choices again when you confirm. If another selected object no longer offers the chosen value, the menu leaves all targets unchanged. Finish pending edits and open the menu again to see the current list.
+
 ### Scenes, tags, layers, shaders and animation
 
 These controls give designers the names already present in the project. Store a full scene path when two scenes share a name.
@@ -260,6 +264,8 @@ public Material material;
 A string stores a scene name by default. An integer stores the index among enabled build scenes. Editor assemblies can use SceneAsset. A layer accepts a name or index.
 
 Assign the Animator controller or Material before opening the dependent dropdown. A string field stores the parameter or property name. An int stores its hash or property ID. Use names in assets intended to outlive a session, particularly for shader properties.
+
+`AnimatorParameter` reads an `Animator` or a `RuntimeAnimatorController`. Enable the Animation module. A missing module or an incompatible member such as an integer is reported as a configuration error.
 
 ### Nested fields, assets and mesh previews
 
@@ -426,6 +432,8 @@ public int power = 8;
 Review Keep and Discard for each selected target. Disable Keep compatible fields to start the new type with its defaults. The selected type is instantiated only when the change is applied. If the source changes while the menu is open, reopen the picker and check the new preview.
 
 For serialized data you can use Undo. To keep a shared graph intact, also check any other fields referring to the original instance.
+
+If the field, its parent or its group becomes unavailable while the picker is open, Unispect cancels the change. Finish pending edits in the inspector and reopen the picker to review current values before applying.
 
 ### Recovering a missing type
 

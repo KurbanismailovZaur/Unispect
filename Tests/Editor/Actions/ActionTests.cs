@@ -79,6 +79,20 @@ namespace Unispect.Tests
         }
 
         [Test]
+        public void InlineActionDoesNotCommitPendingConditions()
+        {
+            var field = _session.Root(typeof(ActionTestAsset).GetField(nameof(ActionTestAsset.protectedCount)));
+            _serialized.FindProperty(nameof(ActionTestAsset.restrict)).boolValue = true;
+            var job = ActionInvocation.Start(field, Method(nameof(ActionTestAsset.Restricted)),
+                Array.Empty<object>(), "Must be blocked");
+            Assert.That(job.Error, Is.TypeOf<InvalidOperationException>());
+            Assert.That(_asset.protectedCount, Is.Zero);
+            Assert.That(_asset.restrict, Is.False);
+            Assert.That(_serialized.hasModifiedProperties, Is.True);
+            Assert.That(_serialized.FindProperty(nameof(ActionTestAsset.restrict)).boolValue, Is.True);
+        }
+
+        [Test]
         public void ABlockedBusyActionKeepsItsStopButtonAccessible()
         {
             var window = ScriptableObject.CreateInstance<InspectionTestWindow>();

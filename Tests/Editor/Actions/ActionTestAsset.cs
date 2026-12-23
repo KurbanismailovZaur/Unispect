@@ -64,9 +64,10 @@ namespace Unispect.Tests
 
         public static int staticRuns;
 
-        [SerializeReference, TypeFilter(nameof(Available))] public IAbility ability;
+        public bool canSwap = true;
+        [SerializeReference, TypeFilter(nameof(Available)), EnableIf(nameof(canSwap))] public IAbility ability;
         [SerializeReference, HideReferencePicker] public IAbility hidden;
-        [SerializeReference, TypeFilter(nameof(Available))] public List<IAbility> list = new();
+        [SerializeReference, TypeFilter(nameof(Available)), ShowIf(nameof(canSwap))] public List<IAbility> list = new();
         [ShowInInspector] public IAbility Extra { get; set; }
         public Counter counter;
         public bool restrict;
