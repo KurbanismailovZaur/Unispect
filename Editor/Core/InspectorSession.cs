@@ -48,6 +48,7 @@ namespace Unispect.Editor
             if (_attached || !Alive) return;
             _attached = true;
             Undo.undoRedoPerformed += Refresh;
+            IgnoredWarnings.instance.Changed += Refresh;
             InspectorNavigation.Requested += OnReveal;
             InspectorNavigation.Consume(this);
         }
@@ -57,6 +58,7 @@ namespace Unispect.Editor
             if (!_attached) return;
             _attached = false;
             Undo.undoRedoPerformed -= Refresh;
+            IgnoredWarnings.instance.Changed -= Refresh;
             InspectorNavigation.Requested -= OnReveal;
             CancelRefresh();
         }

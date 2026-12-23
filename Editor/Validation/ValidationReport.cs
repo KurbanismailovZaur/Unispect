@@ -55,6 +55,7 @@ namespace Unispect.Editor
         private sealed class Report
         {
             public string status;
+            public bool valid;
             public int objects;
             public int errors;
             public int warnings;
@@ -64,6 +65,7 @@ namespace Unispect.Editor
 
         internal IReadOnlyDictionary<string, int> Counts { get; }
         public ValidationStatus Status { get; }
+        public bool Valid => Status == ValidationStatus.Passed;
         public IReadOnlyList<ValidationIssue> Issues { get; }
         public int Objects { get; }
         public int Errors { get; }
@@ -102,6 +104,7 @@ namespace Unispect.Editor
         public object ToData() => new Report
         {
             status = Status.ToString(),
+            valid = Valid,
             objects = Objects,
             errors = Errors,
             warnings = Warnings,

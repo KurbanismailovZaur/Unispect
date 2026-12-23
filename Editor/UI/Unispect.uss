@@ -5,6 +5,7 @@
     --usp-muted: rgb(176, 183, 192);
     --usp-link: rgb(137, 199, 255);
     --usp-error: rgb(255, 156, 142);
+    --usp-warning: rgb(244, 201, 111);
     --usp-reveal: rgba(57, 134, 200, 0.21);
     min-width: 0;
 }
@@ -15,6 +16,7 @@
     --usp-muted: rgb(79, 84, 93);
     --usp-link: rgb(19, 84, 145);
     --usp-error: rgb(158, 36, 24);
+    --usp-warning: rgb(135, 80, 7);
     --usp-reveal: rgba(77, 149, 220, 0.22);
 }
 .usp .usp-card {
@@ -132,3 +134,40 @@
 .usp .usp-chip { color: var(--usp-muted); font-size: 11px; margin-left: 4px; margin-right: 3px; }
 .usp .usp-thumb { background-color: rgba(0,0,0,0.12); border-radius: 4px; margin: 4px 2px; }
 .usp .usp-value { flex-grow: 1; -unity-text-align: middle-left; white-space: normal; }
+.usp .usp-bar > .unity-foldout > .unity-foldout__toggle,
+.usp .usp-card > .unity-foldout > .unity-foldout__toggle { margin-left: 0; }
+.usp-validator > .usp-bar { padding: 5px 8px; min-height: 35px; flex-shrink: 0; }
+.usp-validator .usp-bar .unity-toggle { margin: 3px 6px; }
+.usp-validator .unity-button { min-width: 46px; min-height: 21px; padding: 2px 8px; }
+.usp-validator .usp-scan { min-width: 64px; }
+.usp-validator .usp-options { padding: 5px 8px; flex-shrink: 0; }
+.usp-validator .usp-ignored { margin: 4px 0; }
+.usp-validator .usp-ignored-item { margin: 2px 0; }
+.usp-validator .usp-filters { border-width: 1px 0; border-color: var(--usp-border); }
+.usp-validator .usp-filters .unity-toolbar-search-field { margin: 4px 3px; }
+.usp-validator .usp-report { padding: 6px 9px; margin: 0; min-height: 28px; flex-shrink: 0; }
+.usp-validator .usp-result {
+    flex-grow: 1;
+    padding: 4px 7px 4px 8px;
+    border-left-width: 3px;
+    border-left-color: var(--usp-link);
+    border-top-width: 1px;
+    border-top-color: var(--usp-border);
+}
+.usp-validator .usp-result:hover { background-color: var(--usp-reveal); }
+.usp-validator .usp-result.usp-invalid { border-left-color: var(--usp-error); }
+.usp-validator .usp-result.usp-warn { border-left-color: var(--usp-warning); }
+.usp-validator .usp-result .unity-label { margin: 1px 3px; min-height: 16px; }
+.usp-validator .usp-result .usp-muted { font-size: 11px; }
+.usp-validator .usp-result .usp-severity {
+    flex-shrink: 0;
+    color: var(--usp-link);
+    background-color: rgba(0, 0, 0, 0.12);
+    border-radius: 4px;
+    padding: 0 5px;
+    -unity-font-style: bold;
+    font-size: 11px;
+    -unity-text-align: middle-center;
+}
+.usp-validator .usp-invalid .usp-severity { color: var(--usp-error); }
+.usp-validator .usp-warn .usp-severity { color: var(--usp-warning); }

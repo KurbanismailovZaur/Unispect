@@ -51,6 +51,7 @@ namespace Unispect.Editor
         public abstract void Process(InspectionContext context, VisualElement field);
     }
 
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
     internal static partial class Extensions
     {
         private static InspectorDrawer[] _drawers;

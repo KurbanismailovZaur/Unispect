@@ -49,6 +49,8 @@ namespace Unispect.Editor
         }
     }
 
+    // Состав типов меняется при перезагрузке кода.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal static partial class ReferenceTypes
     {
         private static readonly Dictionary<(Type, bool), TypeChoice[]> _defaults = new();

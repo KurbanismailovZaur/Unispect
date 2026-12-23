@@ -209,6 +209,9 @@ namespace Unispect.Editor
                 }
             }
 
+            // Фильтруем после чтения кэша ветвей. Отмена исключения иначе
+            // не восстановит старое предупреждение при частичной проверке.
+            _issues.RemoveAll(IgnoredWarnings.Contains);
             return _issues.AsReadOnly();
         }
 

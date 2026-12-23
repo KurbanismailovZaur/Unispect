@@ -6,7 +6,8 @@ using UnityEngine.UIElements;
 
 namespace Unispect.Editor
 {
-    internal static class CollectionView
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+    internal static partial class CollectionView
     {
         private const string Styles = "Packages/com.codomaster.unispect/Editor/Collections/Collection.uss";
         private static StyleSheet _sheet;

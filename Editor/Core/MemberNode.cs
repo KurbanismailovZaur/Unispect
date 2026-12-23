@@ -209,6 +209,14 @@ namespace Unispect.Editor
             EditorUtility.SetDirty(target);
         }
 
+        internal bool HasCallbacks()
+        {
+            for (var node = this; node != null; node = node.Parent)
+                if (MemberCache.Get<OnValueChangedAttribute>(node.Member) != null)
+                    return true;
+            return false;
+        }
+
         private void InvokeCallbacks()
         {
             for (var node = this; node != null; node = node.Parent)

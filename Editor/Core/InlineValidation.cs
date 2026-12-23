@@ -73,6 +73,10 @@ namespace Unispect.Editor
                         });
                     box.AddToClassList("usp-issue");
                     container.Add(box);
+                    if (WarningException.Supports(issue))
+                        box.AddManipulator(new ContextualMenuManipulator(menu =>
+                            menu.menu.AppendAction("Ignore this warning in project", _ =>
+                                IgnoredWarnings.instance.Ignore(issue))));
                     if (!ValidationBridge.CanFix(issue)) continue;
                     var fix = new Button(() =>
                     {

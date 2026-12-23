@@ -11,6 +11,8 @@ namespace Unispect.Editor
 {
     // Читаем только однозначные значения из сводки Unity. Вложенные блоки, массивы
     // и неизвестные форматы попадают в отчёт потерь. Файлы проекта не переписываем.
+    // Инвариантная культура не содержит данных проекта.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal static class MissingData
     {
         private static readonly CultureInfo _culture = CultureInfo.InvariantCulture;

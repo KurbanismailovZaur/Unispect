@@ -5,7 +5,8 @@ using Object = UnityEngine.Object;
 
 namespace Unispect.Tests
 {
-    public sealed class CollectionSubject : ScriptableObject
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+    public sealed partial class CollectionSubject : ScriptableObject
     {
         [Serializable]
         public struct Group

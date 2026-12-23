@@ -14,7 +14,7 @@ namespace Unispect.Editor
         private readonly MissingReference _missing;
         private readonly bool _unresolved;
         private readonly List<TypeChoice> _visible = new();
-        private readonly ToolbarSearchField _search = new() { name = "usp-type-search" };
+        private readonly ToolbarSearchField _search = new() { name = "usp-type-search", placeholderText = "Search types" };
         private readonly Label _count = new();
         private readonly ListView _list = new() { name = "usp-type-options" };
         private readonly Toggle _keep = new("Keep compatible fields") { value = true, name = "usp-keep" };

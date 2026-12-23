@@ -7,7 +7,8 @@ using Object = UnityEngine.Object;
 
 namespace Unispect.Editor
 {
-    internal sealed class ValidationPlan
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+    internal sealed partial class ValidationPlan
     {
         internal sealed class Field
         {

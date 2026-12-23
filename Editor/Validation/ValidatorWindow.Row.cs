@@ -1,6 +1,4 @@
-using System;
 using UnityEditor;
-using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Unispect.Editor
@@ -11,6 +9,7 @@ namespace Unispect.Editor
         {
             private readonly ValidatorWindow _window;
             private readonly Toggle _check;
+            private readonly Label _severity;
             private readonly Label _title;
             private readonly Label _detail;
             private readonly Label _location;
@@ -21,7 +20,7 @@ namespace Unispect.Editor
             {
                 _window = window;
                 Theme.Row(this);
-                AddToClassList("usp-pad");
+                AddToClassList("usp-result");
                 _check = AddToggle(this, "", false, value =>
                 {
                     if (value)
@@ -36,7 +35,12 @@ namespace Unispect.Editor
                 body.style.flexGrow = 1;
                 body.style.flexShrink = 1;
                 Add(body);
-                _title = Line(body);
+                var headline = new VisualElement();
+                Theme.Row(headline);
+                body.Add(headline);
+                _severity = Line(headline);
+                _severity.AddToClassList("usp-severity");
+                _title = Line(headline);
                 _title.AddToClassList("usp-section");
                 _detail = Line(body);
                 _location = Line(body);
@@ -55,6 +59,9 @@ namespace Unispect.Editor
                 this.AddManipulator(new ContextualMenuManipulator(menu =>
                 {
                     menu.menu.AppendAction("Reveal object", _ => Reveal(_issue));
+                    if (!_window._preview && WarningException.Supports(_issue))
+                        menu.menu.AppendAction("Ignore this warning in project", _ =>
+                            IgnoredWarnings.instance.Ignore(_issue));
                     if (!_window._preview && !string.IsNullOrEmpty(_issue.AssetPath))
                         menu.menu.AppendAction("Exclude file", _ => _window._skipField.value =
                             string.IsNullOrWhiteSpace(_window._skip) ? _issue.AssetPath :
@@ -81,10 +88,13 @@ namespace Unispect.Editor
                 ShowElement(_fix, !preview && issue.CanFix);
                 _fix.SetEnabled(!EditorApplication.isPlayingOrWillChangePlaymode);
                 _fix.tooltip = issue.FixLabel ?? "";
-                _title.text = preview ? issue.FixLabel : $"{issue.Severity}   {issue.Message}";
-                _title.EnableInClassList("usp-danger", !preview && issue.Severity == ValidationSeverity.Error);
-                _detail.text = $"{issue.ObjectPath}   {issue.Path}";
-                _location.text = $"{issue.Rule}   {issue.AssetPath}";
+                _severity.text = preview ? "Fix" : issue.Severity.ToString();
+                EnableInClassList("usp-invalid", !preview && issue.Severity == ValidationSeverity.Error);
+                EnableInClassList("usp-warn", !preview && issue.Severity == ValidationSeverity.Warning);
+                _title.text = preview ? issue.FixLabel : issue.Message;
+                _detail.text = string.IsNullOrEmpty(issue.Path) ? issue.ObjectPath : $"{issue.ObjectPath}   ·   {issue.Path}";
+                _location.text = preview ? issue.Message : string.IsNullOrEmpty(issue.AssetPath) ?
+                    issue.Rule : $"{issue.Rule}   ·   {issue.AssetPath}";
                 tooltip = $"{issue.Message}\n{issue.ObjectType}   {issue.Path}\n{issue.AssetPath}\n{issue.Rule}";
             }
         }

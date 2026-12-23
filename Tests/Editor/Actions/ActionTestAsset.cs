@@ -8,7 +8,8 @@ using Object = UnityEngine.Object;
 
 namespace Unispect.Tests
 {
-    public sealed class ActionTestAsset : ScriptableObject
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+    public sealed partial class ActionTestAsset : ScriptableObject
     {
         public interface IAbility { }
 

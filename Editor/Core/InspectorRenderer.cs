@@ -10,6 +10,8 @@ using Object = UnityEngine.Object;
 
 namespace Unispect.Editor
 {
+    // Здесь только метаданные типов, сбрасываемые при выгрузке кода.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal static partial class InspectorRenderer
     {
         private static readonly Dictionary<Type, bool> Decorated = new();
@@ -143,11 +145,13 @@ namespace Unispect.Editor
             var field = new PropertyField(property, label) {name = "usp-native:" + node.Path};
             if (node.Get<LabelTextAttribute>()?.Text?.StartsWith("$") == true && label != "")
                 node.Session.BindRefresh(field, () => field.label = node.Label);
-            field.RegisterCallback<SerializedPropertyChangeEvent>(evt =>
-            {
-                if (evt.changedProperty == null || !node.Session.Alive) return;
-                node.NotifyChanged();
-            });
+            if (node.HasCallbacks())
+                new PropertyWatch(node, property).Connect(field);
+            else
+                field.RegisterCallback<SerializedPropertyChangeEvent>(evt =>
+                {
+                    if (evt.changedProperty != null) node.Session.Refresh(node.Path);
+                });
             return field;
         }
 
@@ -158,7 +162,7 @@ namespace Unispect.Editor
             {
                 var content = Decorations.WithLabel(node.Label, node.Session.Children(node, true));
                 float width = node.Get<InlinePropertyAttribute>().LabelWidth;
-                if (width > 0 && content.Q<Label>(className: "usp-control-label") is { } label)
+                if (width > 0 && content.Q<Label>(className: "unity-base-field__label") is { } label)
                     label.style.width = width;
                 return content;
             }

@@ -7,6 +7,8 @@ using UnityEngine.UIElements;
 
 namespace Unispect.Examples
 {
+    // Список страниц неизменяем и не содержит экземпляров примеров.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal sealed class ExamplesWindow : EditorWindow
     {
         private static readonly (Type type, string title, string hint)[] Pages =
@@ -100,7 +102,7 @@ namespace Unispect.Examples
             var page = Pages[index];
             _hint.text = page.hint;
             _sample = CreateInstance(page.type);
-            _sample.hideFlags = HideFlags.HideAndDontSave;
+            _sample.hideFlags = HideFlags.HideInHierarchy | HideFlags.DontSave;
             _sample.name = page.title;
             _source = new SerializedObject(_sample);
             var inspector = UnispectInspector.Create(_source);

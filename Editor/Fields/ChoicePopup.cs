@@ -64,7 +64,7 @@ namespace Unispect.Editor
 
             var empty = Theme.Label("No common options", "usp-empty");
             empty.style.display = shown.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            var search = new ToolbarSearchField();
+            var search = new ToolbarSearchField {placeholderText = "Find an option"};
             if (_searchable)
             {
                 search.style.width = Length.Percent(100);

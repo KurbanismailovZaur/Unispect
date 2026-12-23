@@ -12,7 +12,7 @@ namespace Unispect.Editor
         private readonly CollectionPanel _panel;
         private readonly Foldout _fold;
         private readonly IntegerField _size = new() { name = "collection-size", isDelayed = true };
-        private readonly ToolbarSearchField _search = new() { name = "collection-search" };
+        private readonly ToolbarSearchField _search = new() { name = "collection-search", placeholderText = "Filter rows" };
         private readonly Toggle _errors = new() { name = "collection-errors", text = "Errors" };
         private readonly VisualElement _filterBar = new VisualElement { name = "collection-filters" }.Class("usp-bar");
         private readonly Label _mixed = new();

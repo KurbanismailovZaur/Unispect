@@ -14,6 +14,8 @@ namespace Unispect.Editor
         private static readonly HashSet<string> _paths = new(StringComparer.OrdinalIgnoreCase);
 
         internal static string[] Paths => _paths.ToArray();
+        // Событие принадлежит окну, которое снимает подписку в OnDisable.
+        [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
         internal static event Action<string> Changed;
 
         static ValidationChanges()

@@ -12,6 +12,8 @@ using Object = UnityEngine.Object;
 namespace Unispect.Editor
 {
     [InitializeOnLoad]
+    // Reset вызывается явно при смене режима и выгрузке кода, ClearResults также при Undo.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static partial class UnispectValidator
     {
         private static ConditionalWeakTable<Object, Dictionary<MemberInfo, ValidationWalker.Branch>> _cache = new();

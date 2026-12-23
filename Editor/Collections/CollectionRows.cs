@@ -10,6 +10,7 @@ namespace Unispect.Editor
     // SerializeReference, а системный clipboard не различает цели мультивыбора.
     internal sealed partial class CollectionRows
     {
+        [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
         private static CollectionRows _clipboard;
 
         private readonly Object[] _owners;
@@ -27,6 +28,8 @@ namespace Unispect.Editor
             }
         }
 
+        // Подписка ограничена временем жизни панели.
+        [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
         internal static event Action ClipboardChanged;
 
         internal int Count => _rows[0].Length;

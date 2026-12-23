@@ -165,8 +165,8 @@ namespace Unispect.Tests
         public void RequiredGetCollectsActiveAndInactiveComponentsWithoutDuplicates()
         {
             using var scene = new ValidationTestScene();
-            var root = new GameObject("Root");
-            var child = new GameObject("Child");
+            var root = scene.Create("Root");
+            var child = scene.Create("Child");
             child.transform.SetParent(root.transform);
             child.SetActive(false);
             try

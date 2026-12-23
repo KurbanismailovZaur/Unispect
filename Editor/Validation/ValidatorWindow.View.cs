@@ -16,6 +16,8 @@ namespace Unispect.Editor
         private VisualElement _actions;
         private VisualElement _confirm;
         private Foldout _options;
+        private VisualElement _ignored;
+        private ScrollView _entries;
         private EnumField _scopeField;
         private ToolbarSearchField _search;
         private TextField _rootField;
@@ -70,9 +72,12 @@ namespace Unispect.Editor
             VisualElement root = rootVisualElement;
             root.Clear();
             Theme.Apply(root);
+            root.AddToClassList("usp-validator");
             _toolbar = Bar(root);
+            _toolbar.Add(Theme.Label("Scope", "usp-section"));
             _scopeField = new EnumField(_scope) { tooltip = "Choose what to validate" };
             _scopeField.style.flexGrow = 1;
+            _scopeField.style.minWidth = 100;
             _scopeField.RegisterValueChangedCallback(e =>
             {
                 _scope = (ValidationScope)e.newValue;
@@ -90,7 +95,7 @@ namespace Unispect.Editor
                     _changed.Clear();
                 }
             }).tooltip = "Recheck edited objects while this window is open";
-            AddButton(_toolbar, "Scan", () => StartScan(), true);
+            AddButton(_toolbar, "Scan", () => StartScan(), true).AddToClassList("usp-scan");
             Options(root);
 
             _progress = new ProgressBar();
@@ -99,27 +104,30 @@ namespace Unispect.Editor
             progressRow.Add(_progress);
             _cancel = AddButton(progressRow, "Cancel", () => _cancellation?.Cancel());
 
-            _filters = new VisualElement();
-            root.Add(_filters);
-            VisualElement search = Bar(_filters);
-            _search = new ToolbarSearchField { tooltip = "Find a message, path, object, type or rule" };
+            _filters = Bar(root);
+            _filters.AddToClassList("usp-filters");
+            _search = new ToolbarSearchField { tooltip = "Find a message, path, object, type or rule", placeholderText = "Filter results" };
             _search.style.flexGrow = 1;
+            _search.style.flexBasis = 180;
             _search.style.minWidth = 120;
             _search.RegisterValueChangedCallback(_ => Refresh());
-            search.Add(_search);
-            _fixable = AddToggle(search, "Fixable", false, _ => Refresh());
-            VisualElement filters = Bar(_filters);
+            _filters.Add(_search);
+            _fixable = AddToggle(_filters, "Fixable", false, _ => Refresh());
+            VisualElement filters = new VisualElement();
+            Theme.Row(filters);
+            filters.style.flexWrap = Wrap.Wrap;
+            _filters.Add(filters);
             _errors = AddToggle(filters, "Errors", true, _ => Refresh());
             _warnings = AddToggle(filters, "Warnings", true, _ => Refresh());
             _info = AddToggle(filters, "Info", true, _ => Refresh());
 
             _message = new Label();
-            _message.AddToClassList("usp-pad");
+            _message.AddToClassList("usp-report");
             _message.AddToClassList("usp-section");
             _message.style.whiteSpace = WhiteSpace.Normal;
             root.Add(_message);
 
-            _list = new ListView(_visible, 68, () => new Row(this),
+            _list = new ListView(_visible, 72, () => new Row(this),
                 (element, index) => ((Row)element).Bind(_visible[index]))
             {
                 selectionType = SelectionType.None,
@@ -127,7 +135,7 @@ namespace Unispect.Editor
                 showAlternatingRowBackgrounds = AlternatingRowBackground.ContentOnly
             };
             _list.style.flexGrow = 1;
-            _list.style.minHeight = 68;
+            _list.style.minHeight = 72;
             root.Add(_list);
             _empty = new Label();
             _empty.style.unityTextAlign = TextAnchor.MiddleCenter;
@@ -162,8 +170,8 @@ namespace Unispect.Editor
 
         private void Options(VisualElement root)
         {
-            _options = new Foldout { text = "Scope & exclusions", value = false };
-            _options.AddToClassList("usp-pad");
+            _options = new Foldout { text = "Paths & exclusions", value = false };
+            _options.AddToClassList("usp-options");
             root.Add(_options);
             _rootField = new TextField("Root") { value = _root, isDelayed = true };
             _rootField.RegisterValueChangedCallback(e =>
@@ -188,6 +196,45 @@ namespace Unispect.Editor
                 _markers = value;
                 ValidationHierarchy.Show(value ? _report : null);
             });
+            _ignored = Theme.Box("usp-ignored");
+            _ignored.Add(Theme.Label("Ignored warnings in this project", "usp-section"));
+            _entries = new ScrollView(ScrollViewMode.Vertical);
+            _entries.style.maxHeight = 126;
+            _ignored.Add(_entries);
+            _options.Add(_ignored);
+            PopulateIgnored();
+            _options.RegisterValueChangedCallback(evt =>
+            {
+                if (evt.target == _options) FitWindow();
+            });
+        }
+
+        private void PopulateIgnored()
+        {
+            _entries.Clear();
+            foreach (var item in IgnoredWarnings.instance.Entries)
+            {
+                var row = Theme.Box("usp-ignored-item");
+                Theme.Row(row);
+                var caption = new Label($"{item.Label}   ·   {item.Description}") { enableRichText = false };
+                caption.tooltip = caption.text;
+                caption.style.flexGrow = 1;
+                caption.style.overflow = Overflow.Hidden;
+                caption.style.textOverflow = TextOverflow.Ellipsis;
+                row.Add(caption);
+                AddButton(row, "Restore", () => IgnoredWarnings.instance.Restore(item));
+                _entries.Add(row);
+            }
+            int count = IgnoredWarnings.instance.Entries.Count;
+            _options.text = "Paths & exclusions" + (count > 0 ? $"   ·   {count} ignored" : "");
+            ShowElement(_ignored, count > 0);
+            FitWindow();
+        }
+
+        private void FitWindow()
+        {
+            int options = !_preview && _options.value ? 80 + Math.Min(130, IgnoredWarnings.instance.Entries.Count * 32) : 0;
+            minSize = new Vector2(320, 320 + options);
         }
 
         private void Refresh()
@@ -205,6 +252,7 @@ namespace Unispect.Editor
 
             ShowElement(_toolbar, !_preview);
             ShowElement(_options, !_preview);
+            FitWindow();
             _options.SetEnabled(!busy);
             _toolbar.SetEnabled(!busy);
             _rootField.SetEnabled(!InScene);
@@ -225,10 +273,11 @@ namespace Unispect.Editor
             _warnings.text = $"Warnings {_report?.Warnings ?? 0}";
             _info.text = $"Info {_report?.Info ?? 0}";
             _message.text = hasResults ?
-                $"{_report.Status}   ·   {_report.Objects} objects   ·   {_visible.Count} shown" : "Validator";
+                $"{_report.Status}   ·   {_report.Objects} checked   ·   {_visible.Count} shown" : "Validator";
+            _message.EnableInClassList("usp-danger", !_preview && _report?.Status is ValidationStatus.Invalid or ValidationStatus.Failed);
             if (_preview)
             {
-                _message.text = "Review fixes";
+                _message.text = $"Review fixes   ·   {_visible.Count} available";
                 _notice.text = "Only checked fixes will run. Closed scenes open additively. " +
                     "Undo covers serialized changes on each target. Save changes manually.";
                 UpdateSelection();

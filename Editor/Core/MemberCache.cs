@@ -9,6 +9,7 @@ using Object = UnityEngine.Object;
 namespace Unispect.Editor
 {
     // Кеш хранит только метаданные и открытые делегаты. Целевые объекты в нём не остаются.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal static partial class MemberCache
     {
         internal const BindingFlags Declared = BindingFlags.Instance | BindingFlags.Static |
@@ -60,7 +61,8 @@ namespace Unispect.Editor
             var overrides = new Dictionary<MethodInfo, int>();
             foreach (var t in Hierarchy(type).Reverse())
             {
-                foreach (var member in t.GetMembers(Declared))
+                foreach (var member in t.GetMembers(Declared).OrderBy(m =>
+                             m is FieldInfo ? 0 : m is PropertyInfo ? 1 : 2).ThenBy(m => m.MetadataToken))
                 {
                     if (!Include(member)) continue;
                     var method = member is PropertyInfo property ? property.GetMethod : member as MethodInfo;

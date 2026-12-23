@@ -9,7 +9,9 @@ using UnityEngine.UIElements;
 namespace Unispect.Editor
 {
     [InitializeOnLoad]
-    internal static class ValidationHierarchy
+    // При смене режима Show(null) одновременно очищает данные и обновляет Hierarchy.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    internal static partial class ValidationHierarchy
     {
         private const string Badge = "unispect-validation-badge";
         private static readonly Dictionary<EntityId, List<ValidationIssue>> _results = new();

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using NUnit.Framework;
@@ -23,27 +24,36 @@ namespace Unispect.Tests
 
     internal sealed class ValidationTestScene : IDisposable
     {
-        private readonly Scene _active = SceneManager.GetActiveScene();
-        internal Scene Scene { get; }
+        internal Scene Scene { get; } = EditorSceneManager.NewPreviewScene();
 
-        internal ValidationTestScene()
+        internal GameObject Create(string name)
         {
-            Scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
-            SceneManager.SetActiveScene(Scene);
+            var go = new GameObject(name);
+            SceneManager.MoveGameObjectToScene(go, Scene);
+            return go;
         }
 
         public void Dispose()
         {
-            if (_active.IsValid() && _active.isLoaded)
-                SceneManager.SetActiveScene(_active);
             if (Scene.IsValid() && Scene.isLoaded)
-                EditorSceneManager.CloseScene(Scene, true);
+                EditorSceneManager.ClosePreviewScene(Scene);
         }
     }
 
     internal sealed class ValidationScanTests
     {
         private string _folder;
+
+        private void ImportTestScene()
+        {
+            // Сцена создана редактором. Для теста достаточно собственной копии.
+            // Не требуется сохранять, закрывать или менять несохранённую сцену пользователя.
+            var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(ValidationScanTests).Assembly);
+            string source = Path.Combine(package.resolvedPath, "Tests/Editor/Validation/Fixtures~/Marker.unity");
+            string path = _folder + "/Marker.unity";
+            File.Copy(source, path);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+        }
 
         private static string[] OpenScenes() => EditorSceneManager.GetSceneManagerSetup()
             .Select(s => $"{s.path}|{s.isActive}|{s.isLoaded}").ToArray();
@@ -103,6 +113,27 @@ namespace Unispect.Tests
         }
 
         [Test]
+        public void ExceptionMatchesOnlyOneWarningOnOneSavedObject()
+        {
+            var first = ScriptableObject.CreateInstance<ValidationProbe>();
+            var second = ScriptableObject.CreateInstance<ValidationProbe>();
+            first.amount = second.amount = -1;
+            AssetDatabase.CreateAsset(first, _folder + "/First.asset");
+            AssetDatabase.CreateAsset(second, _folder + "/Second.asset");
+            ValidationIssue warning = UnispectValidator.Check(first).Single();
+            var entry = new WarningException(warning);
+            var restored = JsonUtility.FromJson<WarningException>(JsonUtility.ToJson(entry));
+            Assert.That(restored.Matches(UnispectValidator.Check(first).Single()), Is.True);
+            Assert.That(restored.Matches(UnispectValidator.Check(second).Single()), Is.False);
+            Assert.That(restored.Matches(new ValidationIssue(warning.Location, warning.Path, warning.Rule,
+                ValidationResult.Error(warning.Message), order: warning.Order)), Is.False);
+            Assert.That(restored.Matches(new ValidationIssue(warning.Location, warning.Path, warning.Rule,
+                ValidationResult.Warning("Different"), order: warning.Order)), Is.False);
+            Assert.That(restored.Matches(new ValidationIssue(warning.Location, "elsewhere", warning.Rule,
+                ValidationResult.Warning(warning.Message), order: warning.Order)), Is.False);
+        }
+
+        [Test]
         public void ChangedFilesReplaceStaleResultsWithoutTouchingOtherFiles()
         {
             var a = ScriptableObject.CreateInstance<ValidationProbe>();
@@ -138,15 +169,15 @@ namespace Unispect.Tests
         {
             using (var scene = new ValidationTestScene())
             {
-                var root = new GameObject("Root");
-                var child = new GameObject(MarkerValidator.Marker);
+                var root = scene.Create("Root");
+                var child = scene.Create(MarkerValidator.Marker);
                 child.transform.SetParent(root.transform);
                 child.SetActive(false);
                 PrefabUtility.SaveAsPrefabAsset(root, _folder + "/Marker.prefab");
-                Assert.That(EditorSceneManager.SaveScene(scene.Scene, _folder + "/Marker.unity"), Is.True);
+                ImportTestScene();
             }
             using var unsaved = new ValidationTestScene();
-            var unsavedObject = new GameObject("Keep me");
+            var unsavedObject = unsaved.Create("Keep me");
             EditorSceneManager.MarkSceneDirty(unsaved.Scene);
             var setup = OpenScenes();
             int previewCount = EditorSceneManager.previewSceneCount;
@@ -169,12 +200,7 @@ namespace Unispect.Tests
         [Test]
         public void CancellingBetweenObjectsClosesOnlyThePreviewScene()
         {
-            using (var scene = new ValidationTestScene())
-            {
-                _ = new GameObject("First");
-                _ = new GameObject("Second");
-                Assert.That(EditorSceneManager.SaveScene(scene.Scene, _folder + "/Temporary.unity"), Is.True);
-            }
+            ImportTestScene();
             string[] setup = OpenScenes();
             int previews = EditorSceneManager.previewSceneCount;
             using var cancellation = new CancellationTokenSource();
@@ -184,6 +210,8 @@ namespace Unispect.Tests
             cancellation.Cancel();
             Assert.That(scan.Step(0), Is.True);
             Assert.That(scan.Report.Status, Is.EqualTo(ValidationStatus.Cancelled));
+            Assert.That(scan.Report.Valid, Is.False);
+            StringAssert.Contains("\"valid\":false", scan.Report.ToJson(false));
             Assert.That(EditorSceneManager.previewSceneCount, Is.EqualTo(previews));
             CollectionAssert.AreEqual(setup, OpenScenes());
         }
@@ -199,8 +227,9 @@ namespace Unispect.Tests
             var window = ScriptableObject.CreateInstance<ValidatorWindow>();
             try
             {
-                window.CreateGUI();
+                window.ShowUtility();
                 var root = window.rootVisualElement;
+                Assert.That(root.panel, Is.Not.Null);
                 root.Q<EnumField>().value = ValidationScope.Project;
                 root.Query<TextField>().ToList().Single(field => field.label == "Root").value = _folder;
                 window.StartScan();
@@ -225,7 +254,7 @@ namespace Unispect.Tests
             }
             finally
             {
-                Object.DestroyImmediate(window);
+                window.Close();
             }
         }
 

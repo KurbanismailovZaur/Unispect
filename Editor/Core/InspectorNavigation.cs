@@ -11,6 +11,8 @@ namespace Unispect.Editor
         [AutoStaticsCleanup] private static Object _target;
         [AutoStaticsCleanup] private static string _path;
 
+        // Подписка ограничена временем жизни панели.
+        [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
         internal static event Action<Object, string> Requested;
 
         internal static void Reveal(Object target, string path)

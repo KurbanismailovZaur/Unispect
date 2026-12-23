@@ -32,7 +32,10 @@ namespace Unispect.Editor
             }
 
             var bar = Theme.Box("usp-search");
-            _search = new ToolbarSearchField {name = "usp-search", tooltip = "Search names, groups and values"};
+            _search = new ToolbarSearchField
+            {
+                name = "usp-search", tooltip = "Search names, groups and values", placeholderText = "Search inspector"
+            };
             _search.style.flexGrow = 1;
             _search.style.minWidth = 0;
             _search.RegisterValueChangedCallback(evt => session.Search(evt.newValue));

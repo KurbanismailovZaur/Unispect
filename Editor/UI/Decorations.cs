@@ -9,17 +9,21 @@ namespace Unispect.Editor
 {
     internal static class Decorations
     {
+        private sealed class Control : BaseField<string>
+        {
+            public Control(string caption, VisualElement content) : base(caption, content)
+            {
+                AddToClassList(alignedFieldUssClassName);
+                content.style.flexGrow = 1;
+                content.style.minWidth = 0;
+                labelElement.tooltip = caption;
+            }
+        }
+
         internal static VisualElement WithLabel(string label, VisualElement control)
         {
             if (string.IsNullOrEmpty(label)) return control;
-            var row = Theme.Box("usp-control");
-            var caption = Theme.Label(label, "usp-control-label");
-            caption.tooltip = label;
-            row.Add(caption);
-            control.style.flexGrow = 1;
-            control.style.minWidth = 0;
-            row.Add(control);
-            return row;
+            return new Control(label, control);
         }
 
         internal static VisualElement Apply(MemberNode node, VisualElement field, VisualElement row, bool compact)
@@ -112,7 +116,8 @@ namespace Unispect.Editor
 
             if (node.Get<UnitAttribute>() is { } unit)
             {
-                var container = Theme.Box("usp-control");
+                var container = new VisualElement();
+                Theme.Row(container);
                 field.style.flexGrow = 1;
                 field.style.minWidth = 0;
                 container.Add(field);

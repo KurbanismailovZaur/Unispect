@@ -77,7 +77,8 @@ namespace Unispect.Editor
 
         private void OnEnable()
         {
-            minSize = new Vector2(320, 270);
+            minSize = new Vector2(320, 320);
+            IgnoredWarnings.instance.Changed += OnIgnored;
             EditorApplication.update += Tick;
             EditorApplication.playModeStateChanged += OnPlayMode;
             ValidationChanges.Changed += OnChanged;
@@ -88,6 +89,7 @@ namespace Unispect.Editor
         private void OnDisable()
         {
             _ready = false;
+            IgnoredWarnings.instance.Changed -= OnIgnored;
             EditorApplication.update -= Tick;
             EditorApplication.playModeStateChanged -= OnPlayMode;
             ValidationChanges.Changed -= OnChanged;
@@ -95,6 +97,14 @@ namespace Unispect.Editor
             Undo.undoRedoPerformed -= OnUndo;
             Stop();
             ValidationHierarchy.Show(null);
+        }
+
+        private void OnIgnored()
+        {
+            if (!_ready) return;
+            PopulateIgnored();
+            if (_report != null || _scan != null)
+                StartScan();
         }
 
         private void OnPlayMode(PlayModeStateChange state)

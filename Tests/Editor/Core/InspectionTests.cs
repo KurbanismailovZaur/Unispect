@@ -110,6 +110,26 @@ namespace Unispect.Tests
         }
 
         [Test]
+        public void InitialBindRebindAndUndoDoNotFireValueCallbacks()
+        {
+            var amount = Node("amount");
+            var watch = new PropertyWatch(amount, amount.Property);
+            watch.Changed();
+            Assert.That(_a.calls, Is.Zero);
+            amount.Property.intValue = 15;
+            _source.ApplyModifiedProperties();
+            watch.Changed();
+            watch.Changed();
+            Assert.That(_a.calls, Is.EqualTo(1));
+            Assert.That(_a.lastAmount, Is.EqualTo(15));
+            Undo.PerformUndo();
+            watch.Restore();
+            int calls = _a.calls;
+            watch.Changed();
+            Assert.That(_a.calls, Is.EqualTo(calls));
+        }
+
+        [Test]
         public void ArrayUpdateKeepsEveryPrefix()
         {
             Select(_a, _b);
@@ -197,8 +217,16 @@ namespace Unispect.Tests
             ((Action<object, bool>)input.userData)(3, false);
             Assert.That(input.value, Is.EqualTo(3));
             Assert.That(calls, Is.Zero);
-            input.value = 6;
-            Assert.That(calls, Is.EqualTo(1));
+            var window = ScriptableObject.CreateInstance<InspectionTestWindow>();
+            try
+            {
+                window.ShowUtility();
+                window.rootVisualElement.Add(input);
+                Assert.That(input.panel, Is.Not.Null);
+                input.value = 6;
+                Assert.That(calls, Is.EqualTo(1));
+            }
+            finally { window.Close(); }
         }
 
         [Test]
