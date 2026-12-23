@@ -1,0 +1,7 @@
+*.csproj
+*.sln
+.idea/
+.vs/
+.vscode/
+.DS_Store
+*.user

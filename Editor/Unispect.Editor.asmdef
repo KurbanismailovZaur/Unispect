@@ -1,0 +1,9 @@
+{
+    "name": "Unispect.Editor",
+    "rootNamespace": "Unispect.Editor",
+    "references": ["Unispect"],
+    "includePlatforms": ["Editor"],
+    "versionDefines": [
+        {"name": "com.unity.modules.animation", "expression": "1.0.0", "define": "UNISPECT_ANIMATION"}
+    ]
+}

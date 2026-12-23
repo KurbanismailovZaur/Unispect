@@ -1,0 +1,11 @@
+{
+    "name": "Unispect.Editor.Tests",
+    "references": ["Unispect", "Unispect.Editor"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"],
+    "versionDefines": [
+        {"name": "com.unity.test-framework", "expression": "1.0.0", "define": "UNISPECT_TEST_FRAMEWORK"}
+    ],
+    "defineConstraints": ["UNISPECT_TEST_FRAMEWORK"],
+    "autoReferenced": false
+}

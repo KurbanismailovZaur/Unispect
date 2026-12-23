@@ -1,0 +1,33 @@
+{
+  "name": "com.codomaster.unispect",
+  "displayName": "Unispect",
+  "version": "1.0.0",
+  "unity": "6000.7",
+  "description": "Build Unity inspectors with UI Toolkit, searchable tables, native dictionaries, managed references, async buttons and project validation.",
+  "license": "MIT",
+  "author": {
+    "name": "Codomaster",
+    "email": "codomaster.me@gmail.com",
+    "url": "https://codomaster.tilda.ws/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KurbanismailovZaur/Unispect.git"
+  },
+  "documentationUrl": "https://app.notion.com/p/mashabela/Unispect-43fb35befbee801bb5eae94d1cd3d6a9",
+  "changelogUrl": "https://github.com/KurbanismailovZaur/Unispect/blob/v1.0.0/CHANGELOG.md",
+  "licensesUrl": "https://github.com/KurbanismailovZaur/Unispect/blob/v1.0.0/LICENSE.md",
+  "keywords": [
+    "inspector",
+    "ui-toolkit",
+    "validation",
+    "editor",
+    "attributes",
+    "dictionary"
+  ],
+  "dependencies": {
+    "com.unity.modules.uielements": "1.0.0",
+    "com.unity.modules.jsonserialize": "1.0.0",
+    "com.unity.modules.imgui": "1.0.0"
+  }
+}
