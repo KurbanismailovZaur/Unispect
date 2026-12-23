@@ -1,0 +1,7 @@
+{
+    "name": "Unispect.Examples",
+    "rootNamespace": "Unispect.Examples",
+    "includePlatforms": ["Editor"],
+    "references": ["Unispect", "Unispect.Editor"],
+    "autoReferenced": false
+}

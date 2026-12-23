@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using Unispect.Editor;
+using UnityEditor;
+using UnityEditor.UIElements;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
+
+namespace Unispect.Tests
+{
+    internal sealed class InspectionTests
+    {
+        private InspectionSubject _a;
+        private InspectionSubject _b;
+        private SerializedObject _source;
+        private InspectorSession _session;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _a = ScriptableObject.CreateInstance<InspectionSubject>();
+            _b = ScriptableObject.CreateInstance<InspectionSubject>();
+            _a.name = "First";
+            _b.name = "Second";
+            _a.available = true;
+            _b.available = false;
+            _b.amount = 5;
+            _b.Buffer = new[] {9, 8};
+            Select(_a);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _session.Dispose();
+            _source.Dispose();
+            foreach (var target in new[] {_a, _b})
+            {
+                Undo.ClearUndo(target);
+                Object.DestroyImmediate(target);
+            }
+        }
+
+        private void Select(params Object[] targets)
+        {
+            _session?.Dispose();
+            _source?.Dispose();
+            _source = new SerializedObject(targets);
+            _session = new InspectorSession(_source);
+        }
+
+        private MemberNode Node(string name) =>
+            _session.Root(MemberCache.Members(typeof(InspectionSubject)).Single(m => m.Name == name));
+
+        [Test]
+        public void InspectingDoesNotInitializeNullPropertiesOrChangeInput()
+        {
+            var root = UnispectInspector.Create(_source);
+            Assert.That(root.Q<VisualElement>("usp:Optional"), Is.Not.Null);
+            Assert.That(_a.Optional, Is.Null);
+            Assert.That(_a.managed, Is.Null);
+            Assert.That(_a.calls, Is.Zero);
+            Assert.That(_source.hasModifiedProperties, Is.False);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ConditionsAndValidationUseEverySelectedObject(bool reversed)
+        {
+            Select(reversed ? _b : _a, reversed ? _a : _b);
+            var amount = Node("amount");
+            var state = Conditions.Evaluate(amount);
+            Assert.That(state.Visible, Is.True);
+            Assert.That(state.Enabled, Is.False);
+            Assert.That(state.Reason, Does.Contain("1 of 2"));
+            Assert.That(amount.IsMixed, Is.True);
+            Assert.That(_session.HasErrors("amount"), Is.True);
+            var help = _session.Draw(amount).Query<HelpBox>().ToList();
+            Assert.That(help.Count, Is.EqualTo(1));
+            StringAssert.Contains("Second", help[0].text);
+        }
+
+        [Test]
+        public void ReadsPrivateConditionsAndNeverWritesReadOnlyFields()
+        {
+            Assert.That(Conditions.Evaluate(Node("note")).Enabled, Is.True);
+            var id = Node("id");
+            id.Set(_ => "bad", "Test");
+            Assert.That(_a.id, Is.EqualTo("alpha"));
+            Assert.That(Conditions.Evaluate(Node("State")).Enabled, Is.False);
+        }
+
+        [Test]
+        public void SerializedEditsInvokeCallbackOncePerTargetAndUndoTogether()
+        {
+            Select(_a, _b);
+            var amount = Node("amount");
+            amount.Set(i => 10 + i, "Change numbers");
+            Assert.That(_a.lastAmount, Is.EqualTo(10));
+            Assert.That(_b.lastAmount, Is.EqualTo(11));
+            Assert.That(_a.calls, Is.EqualTo(1));
+            Assert.That(_b.calls, Is.EqualTo(1));
+            Undo.PerformUndo();
+            Assert.That(_a.amount, Is.EqualTo(1));
+            Assert.That(_b.amount, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void ArrayUpdateKeepsEveryPrefix()
+        {
+            Select(_a, _b);
+            var node = Node("Buffer");
+            Assert.That(node.Property, Is.Null);
+            node.Set(i => ((int[])node.Read(i)).Append(0).ToArray(), "Append");
+            CollectionAssert.AreEqual(new[] {1, 2, 0}, _a.Buffer);
+            CollectionAssert.AreEqual(new[] {9, 8, 0}, _b.Buffer);
+            Assert.That(_a.Buffer, Is.Not.SameAs(_b.Buffer));
+        }
+
+        [Test]
+        public void NestedStructAndArrayElementWriteBack()
+        {
+            var member = typeof(InspectionSubject.Part).GetField("count");
+            Node("nested").Child(member).Set(_ => 31, "Count");
+            Node("parts").Element(0).Child(member).Set(_ => 42, "Part count");
+            Assert.That(_a.nested.count, Is.EqualTo(31));
+            Assert.That(_a.parts[0].count, Is.EqualTo(42));
+        }
+
+        [Test]
+        public void DictionaryChildWritesThroughUnitySerialization()
+        {
+            var child = Node("records").DictionaryPart(0, false).Child(typeof(InspectionSubject.Part).GetField("count"));
+            Assert.That(child.Property.propertyPath, Is.EqualTo("records.Array.data[0].value.count"));
+            child.Set(_ => 83, "Map value");
+            Assert.That(_a.records["a"].count, Is.EqualTo(83));
+            Undo.PerformUndo();
+            Assert.That(_a.records["a"].count, Is.EqualTo(9));
+        }
+
+        [Test]
+        public void ReflectedKeyRetainsComparer()
+        {
+            var property = Node("Reflected");
+            var comparer = _a.Reflected.Comparer;
+            property.DictionaryPart(0, true).Set(_ => "Gem", "Key");
+            property.DictionaryPart(0, false).Set(_ => 6, "Value");
+            Assert.That(_a.Reflected.Comparer, Is.SameAs(comparer));
+            Assert.That(_a.Reflected["GEM"], Is.EqualTo(6));
+        }
+
+        [Test]
+        public void ChoiceListUsesIntersection()
+        {
+            Select(_a, _b);
+            var node = Node("chosen");
+            var choices = ChoiceField.Shared(node, i =>
+                (i == 0 ? new[] {"all", "blue"} : new[] {"all", "red"}).Select(s => new ChoiceField.Option(s, s)));
+            Assert.That(choices.Select(x => x.Text), Is.EqualTo(new[] {"all"}));
+        }
+
+        [Test]
+        public void SearchIncludesMembersValuesAndGroups()
+        {
+            _session.Search("text");
+            Assert.That(_session.Matches(Node("note")), Is.True);
+            Assert.That(_session.Matches(Node("amount")), Is.False);
+            _session.Search("advanced");
+            Assert.That(_session.Matches(Node("note")), Is.True);
+            _session.Search("count");
+            Assert.That(_session.Matches(Node("parts")), Is.True);
+            _session.Search("");
+            Assert.That(_session.Matches(Node("amount")), Is.True);
+        }
+
+        [Test]
+        public void SearchDoesNotCallButtonsOrChangeData()
+        {
+            _session.Search("restore");
+            var action = Node("Restore");
+            _a.amount = 9;
+            Assert.That(_session.Matches(action), Is.True);
+            _session.Draw(action);
+            Assert.That(_a.amount, Is.EqualTo(9));
+        }
+
+        [Test]
+        public void ValueFieldsHandleMixedValuesWithoutWritingOnRefresh()
+        {
+            int calls = 0;
+            var input = (IntegerField)ValueField.Create(typeof(int), "Count", 10, _ => calls++, true);
+            Assert.That(input.showMixedValue, Is.True);
+            ((Action<object, bool>)input.userData)(3, false);
+            Assert.That(input.value, Is.EqualTo(3));
+            Assert.That(calls, Is.Zero);
+            input.value = 6;
+            Assert.That(calls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ReflectedAccessorHandlesPrivateStaticMethodsAndMissingMembers()
+        {
+            Assert.That(MemberCache.TryRead(_a, "$Allowed", out var value, out _), Is.True);
+            Assert.That(value, Is.EqualTo(true));
+            Assert.That(MemberCache.TryRead(_a, "Missing", out _, out var error), Is.False);
+            Assert.That(error, Does.Contain("Missing"));
+        }
+
+        [Test]
+        public void NativePropertyFieldHasUnityBindingPath()
+        {
+            var field = _session.Draw(Node("amount")).Q<PropertyField>();
+            Assert.That(field.bindingPath, Is.EqualTo("amount"));
+        }
+    }
+}

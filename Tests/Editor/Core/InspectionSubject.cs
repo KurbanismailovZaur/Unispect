@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Unispect.Tests
+{
+    internal abstract class InspectionParent : ScriptableObject
+    {
+        private bool Allowed() => true;
+    }
+
+    [HideMonoScript, DeclareFoldoutGroup("Advanced")]
+    internal sealed class InspectionSubject : InspectionParent
+    {
+        [Serializable]
+        public class Instance
+        {
+            public int amount;
+        }
+
+        [Serializable]
+        public struct Part
+        {
+            public int count;
+        }
+
+        public bool available;
+
+        [EnableIf(nameof(available)), OnValueChanged(nameof(Observe)), ValidateInput(nameof(ValidateAmount))]
+        public int amount = 1;
+
+        [NonSerialized] public int lastAmount;
+        [NonSerialized] public int calls;
+        [Group("Advanced"), EnableIf("Allowed")]
+        public string note = "Hidden text";
+        [ShowInInspector] public Instance Optional { get; set; }
+        [ShowInInspector] public int[] Buffer { get; set; } = {1, 2};
+        [ShowInInspector, ReadOnly] public string State => available ? "Ready" : "Locked";
+        [ShowInInspector] public Dictionary<string, int> Reflected { get; set; } =
+            new(StringComparer.OrdinalIgnoreCase) {{"Pearl", 2}};
+        [SerializeReference] public Instance managed;
+        [SerializeField] public Dictionary<string, Part> records = new() {{"a", new Part {count = 9}}};
+        public Part nested;
+        public List<Part> parts = new() {new Part {count = 4}};
+
+        [Dropdown(nameof(Possible))] public string chosen = "all";
+        [Slider(0, 10)] public float weight = 3;
+        [ReadOnly] public string id = "alpha";
+        [Button] private void Restore() => amount = 1;
+        private void Observe(int value)
+        {
+            calls++;
+            lastAmount = value;
+        }
+
+        private string[] Possible() => new[] {"all", available ? "blue" : "red"};
+        private static bool ValidateAmount(int value) => value == 1;
+    }
+}
