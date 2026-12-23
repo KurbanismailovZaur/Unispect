@@ -1,0 +1,10 @@
+{
+    "name": "Unispect.ValidationCli",
+    "rootNamespace": "Unispect.Editor",
+    "references": ["Unispect.Editor", "Unity.Pipeline.Attributes"],
+    "includePlatforms": ["Editor"],
+    "versionDefines": [
+        {"name": "com.unity.pipeline", "expression": "1.0.0", "define": "UNISPECT_PIPELINE"}
+    ],
+    "defineConstraints": ["UNISPECT_PIPELINE"]
+}
