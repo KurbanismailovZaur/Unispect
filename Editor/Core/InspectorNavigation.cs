@@ -18,12 +18,14 @@ namespace Unispect.Editor
         internal static void Reveal(Object target, string path)
         {
             if (!target) return;
+            EditorApplication.delayCall -= Clear;
             _target = target;
             _path = path;
             Selection.activeObject = target is UnityEngine.Component component ? component.gameObject : target;
             EditorGUIUtility.PingObject(target);
             Requested?.Invoke(target, path);
-            EditorApplication.delayCall += Expire;
+            EditorApplication.delayCall -= EnsureSelection;
+            EditorApplication.delayCall += EnsureSelection;
         }
 
         internal static void Consume(InspectorSession session)
@@ -33,10 +35,26 @@ namespace Unispect.Editor
             Clear();
         }
 
-        private static void Expire() => EditorApplication.delayCall += Clear;
+        private static void EnsureSelection()
+        {
+            if (!_target) return;
+            var selected = _target is UnityEngine.Component component ? component.gameObject : _target;
+            if (Selection.activeObject != selected)
+            {
+                Clear();
+                return;
+            }
+            // Смена выделения из отдельного окна может обрабатываться позже,
+            // чем delayCall. Не трогаем закреплённый инспектор.
+            var tracker = ActiveEditorTracker.sharedTracker;
+            if (!tracker.isLocked && !tracker.activeEditors.Any(e => e && e.targets.Contains(_target)))
+                tracker.ForceRebuild();
+            EditorApplication.delayCall += Clear;
+        }
 
         private static void Clear()
         {
+            EditorApplication.delayCall -= Clear;
             _target = null;
             _path = null;
         }

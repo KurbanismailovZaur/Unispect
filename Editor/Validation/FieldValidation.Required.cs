@@ -9,7 +9,7 @@ namespace Unispect.Editor
 {
     internal sealed partial class FieldValidation
     {
-        private static Type ElementType(Type type)
+        internal static Type ElementType(Type type)
         {
             if (type.IsArray)
                 return type.GetElementType();

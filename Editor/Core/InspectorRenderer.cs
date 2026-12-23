@@ -111,6 +111,19 @@ namespace Unispect.Editor
 
             if (MemberNode.IsList(type) || MemberNode.IsDictionary(type))
             {
+                if (node.Parent != null)
+                {
+                    for (int i = 0; i < node.Count; i++)
+                    {
+                        object collection = node.Read(i);
+                        int depth = 0;
+                        for (var parent = node.Parent; parent != null; parent = parent.Parent)
+                        {
+                            if (++depth > 32 || collection != null && ReferenceEquals(collection, parent.Read(i)))
+                                return Theme.Label($"Reference to {parent.Path}", "usp-muted");
+                        }
+                    }
+                }
                 if (property != null && node.Get<CollectionDrawerAttribute>() == null &&
                     (!node.Session.Decorated || node.Get<DictionaryDisplayAttribute>() != null))
                     return Native(node, property, label);
@@ -171,6 +184,7 @@ namespace Unispect.Editor
             foldout.RegisterValueChangedCallback(evt =>
             {
                 if (evt.target != foldout) return;
+                node.Session.EndReveal();
                 SessionState.SetBool(key, evt.newValue);
                 if (evt.newValue) Populate();
             });

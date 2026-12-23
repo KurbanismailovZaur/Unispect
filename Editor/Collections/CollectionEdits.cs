@@ -64,14 +64,19 @@ namespace Unispect.Editor
             var group = Undo.GetCurrentGroup();
             try
             {
+                Undo.RegisterCompleteObjectUndo(node.Targets, action);
                 edit(property);
                 Undo.SetCurrentGroupName(action);
                 serialized.ApplyModifiedProperties();
                 serialized.Update();
+                node.NotifyChanged();
             }
             catch
             {
+                Undo.RevertAllDownToGroup(group);
                 serialized.Update();
+                node.Session.Refresh();
+                _model.Refresh();
                 throw;
             }
             finally
@@ -79,7 +84,6 @@ namespace Unispect.Editor
                 Undo.CollapseUndoOperations(group);
             }
 
-            node.NotifyChanged();
             _model.Refresh();
         }
 
@@ -108,14 +112,16 @@ namespace Unispect.Editor
 
         private void AppendNative(SerializedProperty property, DictionaryEntry[] rows)
         {
-            var used = new Hashtable();
+            var original = _model.Node.Read(0) as IDictionary;
+            var used = CollectionValues.NewMap(_model.Node.ValueType, _model.KeyType, _model.ItemType, original);
+            object marker = _model.ItemType.IsValueType ? Activator.CreateInstance(_model.ItemType) : null;
             for (var i = 0; i < property.arraySize; i++)
             {
                 using var item = property.GetArrayElementAtIndex(i);
                 using var key = item.FindPropertyRelative("key");
                 var value = NativeEntry.Read(key, _model.KeyType);
                 if (value != null)
-                    used[value] = true;
+                    used[value] = marker;
             }
 
             var keys = new MapKeys(_model.KeyType, used, true);
@@ -128,7 +134,7 @@ namespace Unispect.Editor
                 using var value = item.FindPropertyRelative("value");
                 var next = keys.Next(row.Key);
                 if (next != null)
-                    used[next] = true;
+                    used[next] = marker;
                 NativeEntry.Write(key, next);
                 NativeEntry.Write(value, row.Value);
             }
@@ -176,6 +182,8 @@ namespace Unispect.Editor
 
         internal void Paste(CollectionRows rows)
         {
+            if (rows != null && !rows.CompatibleStorage(_model))
+                throw new InvalidOperationException("Paste into another SerializeReference collection to preserve derived types and shared data.");
             if (rows == null || !rows.CanPaste(_model))
                 throw new InvalidOperationException("Copy compatible rows for the selected objects first.");
             Insert("Paste rows", rows.Count, null, rows, null);

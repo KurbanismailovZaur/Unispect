@@ -88,6 +88,34 @@ namespace Unispect.Editor
             return Hash128.Compute(JsonUtility.ToJson(value)).ToString();
         }
 
+        private void MissingTypes()
+        {
+            if (_target is not (MonoBehaviour or ScriptableObject) ||
+                !SerializationUtility.HasManagedReferencesWithMissingTypes(_target)) return;
+            var paths = new Dictionary<long, string>();
+            using var field = Serialized.GetIterator();
+            bool descend = true;
+            while (field.Next(descend))
+            {
+                _token.ThrowIfCancellationRequested();
+                descend = field.propertyType == SerializedPropertyType.Generic;
+                if (field.propertyType != SerializedPropertyType.ManagedReference) continue;
+                long id = field.managedReferenceId;
+                // Не обходим один и тот же подграф дважды, в том числе при цикле ссылок.
+                descend = id >= 0 && paths.TryAdd(id, field.propertyPath);
+            }
+            foreach (var missing in SerializationUtility.GetManagedReferencesWithMissingTypes(_target))
+            {
+                string type = string.IsNullOrEmpty(missing.namespaceName) ? missing.className :
+                    missing.namespaceName + "." + missing.className;
+                // Иногда Unity заменяет id поля на RefIdNull. Относим такой результат
+                // ко всему объекту и не угадываем, какое пустое поле ему соответствует.
+                paths.TryGetValue(missing.referenceId, out string path);
+                Problem(path ?? "", "ManagedReference",
+                    $"Missing type {type} ({missing.assemblyName}, ID {missing.referenceId}).");
+            }
+        }
+
         private void RunExtensions()
         {
             foreach (string error in ValidationPlan.Errors)
@@ -183,6 +211,7 @@ namespace Unispect.Editor
         {
             _token.ThrowIfCancellationRequested();
             ValidationPlan plan = ValidationPlan.For(_target.GetType());
+            MissingTypes();
             RunExtensions();
             string top = changedPath?.Split('.')[0];
             bool partial = branches != null && !string.IsNullOrEmpty(top) &&

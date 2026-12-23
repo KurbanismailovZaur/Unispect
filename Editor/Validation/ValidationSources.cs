@@ -86,6 +86,9 @@ namespace Unispect.Editor
             {
                 foreach (string guid in AssetDatabase.FindAssets("t:ScriptableObject", new[] { path }))
                     AddFile(AssetDatabase.GUIDToAssetPath(guid));
+                foreach (Type type in ValidationPlan.ExtraAssetTypes())
+                    foreach (string guid in AssetDatabase.FindAssets("t:" + type.Name, new[] { path }))
+                        AddFile(AssetDatabase.GUIDToAssetPath(guid));
             }
             foreach (string candidate in AssetDatabase.GetAllAssetPaths())
             {

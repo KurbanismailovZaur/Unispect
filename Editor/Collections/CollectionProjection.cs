@@ -42,15 +42,6 @@ namespace Unispect.Editor
             return StringComparer.OrdinalIgnoreCase.Compare(left.ToString(), right.ToString());
         }
 
-        private bool MatchesSession(int index)
-        {
-            var node = _model.Node;
-            if (!_model.IsMap)
-                return node.Session.Matches(node.Element(index));
-            return node.Session.Matches(node.DictionaryPart(index, true)) ||
-                   node.Session.Matches(node.DictionaryPart(index, false));
-        }
-
         internal static int RevealIndex(string collectionPath, string path)
         {
             var prefix = collectionPath + ".Array.data[";
@@ -69,6 +60,7 @@ namespace Unispect.Editor
                 return;
             var session = _model.Node.Session;
             var global = !string.IsNullOrEmpty(session.Query) && !session.IsRevealed(_model.Node.Path);
+            var matches = global ? session.MatchingRows(_model) : null;
             var query = Query.Trim();
             _order = null;
             if (global || query.Length != 0 || OnlyErrors || SortBy != null)
@@ -78,7 +70,7 @@ namespace Unispect.Editor
                 {
                     if (OnlyErrors && !_model.HasError(index))
                         continue;
-                    if (global && !MatchesSession(index) && !CollectionSearch.Matches(_model, index, session.Query))
+                    if (matches != null && !matches[index])
                         continue;
                     if (CollectionSearch.Matches(_model, index, query))
                         indices.Add(index);

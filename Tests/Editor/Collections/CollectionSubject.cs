@@ -13,6 +13,7 @@ namespace Unispect.Tests
         {
             public int id;
             public List<int> numbers;
+            public string[] labels;
         }
 
         [Serializable]
@@ -31,6 +32,22 @@ namespace Unispect.Tests
             public Object asset;
             public List<int> numbers;
             [SerializeReference] public Link next;
+        }
+
+        public sealed class Recursive
+        {
+            [ShowInInspector, TableList] public List<Recursive> Children { get; set; } = new();
+        }
+
+        [ShowInInspector, TableList] public List<Recursive> Tree { get; set; } = new();
+        [ListDrawerSettings] public List<Link> inlineLinks = new();
+        [ShowInInspector] public List<Link> Temp { get; set; } = new();
+        [SerializeField, OnValueChanged(nameof(FailEdit))] public Dictionary<string, int> rejected = new();
+        public int edits = 0;
+        private void FailEdit()
+        {
+            edits++;
+            throw new InvalidOperationException("Declined");
         }
 
         [ListDrawerSettings] public int[] array = Array.Empty<int>();

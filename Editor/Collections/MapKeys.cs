@@ -33,11 +33,13 @@ namespace Unispect.Editor
                 var name = original is string text && !string.IsNullOrEmpty(text) ? text + " copy" : "New key";
                 if (Available(name))
                     return name;
-                string unique;
-                do
-                    unique = $"{name} {_suffix++}";
-                while (!Available(unique));
-                return unique;
+                // Пользовательский компаратор может игнорировать любые суффиксы.
+                for (int attempt = 0; attempt <= _used.Count; attempt++)
+                {
+                    string unique = $"{name} {_suffix++}";
+                    if (Available(unique)) return unique;
+                }
+                throw new InvalidOperationException("The key comparer rejected all generated names. Existing rows were kept.");
             }
             if (_type == typeof(Guid))
                 return Guid.NewGuid();

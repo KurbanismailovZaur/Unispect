@@ -6,7 +6,7 @@ using Object = UnityEngine.Object;
 
 namespace Unispect.Editor
 {
-    // Буфер живёт в текущем домене редактора. JSON не сохраняет ссылки и графы
+    // Буфер сбрасывается при входе в Play Mode и выгрузке кода. JSON не сохраняет ссылки и графы
     // SerializeReference, а системный clipboard не различает цели мультивыбора.
     internal sealed partial class CollectionRows
     {
@@ -17,6 +17,8 @@ namespace Unispect.Editor
         private readonly DictionaryEntry[][] _rows;
         private readonly Type _key;
         private readonly Type _value;
+        private readonly bool _managed;
+        private readonly bool _polymorphic;
 
         internal static CollectionRows Clipboard
         {
@@ -39,6 +41,7 @@ namespace Unispect.Editor
             _owners = model.Node.Targets.Take(model.Node.Count).ToArray();
             _key = model.KeyType;
             _value = model.ItemType;
+            _managed = model.Node.Get<UnityEngine.SerializeReference>() != null;
             _rows = new DictionaryEntry[model.Node.Count][];
             for (var i = 0; i < _rows.Length; i++)
             {
@@ -49,6 +52,9 @@ namespace Unispect.Editor
                     var index = indices[j];
                     var key = model.IsMap ? values.Copy(model.Read(i, index, true)) : null;
                     rows[j] = new DictionaryEntry(key, values.Copy(model.Read(i, index)));
+                    if (!_value.IsValueType && _value != typeof(string) && !typeof(Object).IsAssignableFrom(_value) &&
+                        rows[j].Value?.GetType() != _value)
+                        _polymorphic = true;
                 }
             }
         }
@@ -62,9 +68,19 @@ namespace Unispect.Editor
 
         private int Owner(Object owner) => _owners.Length == 1 ? 0 : Array.IndexOf(_owners, owner);
 
+        internal bool CompatibleStorage(CollectionModel model)
+        {
+            if (model.Node.Get<UnityEngine.SerializeReference>() != null) return true;
+            if (_managed) return false;
+            if (!_polymorphic) return true;
+            using var property = model.Node.Property;
+            return property == null;
+        }
+
         internal bool CanPaste(CollectionModel model)
         {
-            if (!model.CanAdd || model.KeyType != _key || model.ItemType != _value || Count == 0)
+            if (!model.CanAdd || model.KeyType != _key || model.ItemType != _value || Count == 0 ||
+                !CompatibleStorage(model))
                 return false;
             for (var i = 0; i < model.Node.Count; i++)
                 if (Owner(model.Node.Targets[i]) < 0)

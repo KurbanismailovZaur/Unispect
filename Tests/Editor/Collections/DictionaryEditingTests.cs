@@ -9,6 +9,35 @@ namespace Unispect.Tests
 {
     public sealed class DictionaryEditingTests : CollectionTestBase
     {
+        private sealed class FirstWord : IEqualityComparer<string>
+        {
+            public bool Equals(string a, string b) => a?.Split(' ')[0] == b?.Split(' ')[0];
+            public int GetHashCode(string text) => text.Split(' ')[0].GetHashCode();
+        }
+
+        [Test]
+        public void FailingCallbackRevertsNativeMapAndSideEffects()
+        {
+            First.rejected.Add("Ruby", 10);
+            var model = Inspect(nameof(Subject.rejected));
+            var edits = new CollectionEdits(model);
+            Assert.Catch(() => edits.Remove(new[] {0}));
+            Assert.That(First.edits, Is.Zero);
+            Assert.That(First.rejected["Ruby"], Is.EqualTo(10));
+            Assert.That(model.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void RejectsUnusableSuffixesWithoutReplacingTheDictionary()
+        {
+            var data = new Dictionary<string, int>(new FirstWord()) { { "Gem", 1 } };
+            First.ReflectedKeys = data;
+            var edits = new CollectionEdits(Inspect(nameof(Subject.ReflectedKeys)));
+            Assert.Throws<InvalidOperationException>(() => edits.Duplicate(new[] { 0 }));
+            Assert.That(First.ReflectedKeys, Is.SameAs(data));
+            Assert.That(data.Count, Is.EqualTo(1));
+        }
+
         private CollectionModel NativeKeys()
         {
             First.keys.Add("Ruby", 10);

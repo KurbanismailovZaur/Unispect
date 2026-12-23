@@ -75,6 +75,68 @@ namespace Unispect.Tests
         [NonSerialized] public int starts;
         [NonSerialized] public TaskCompletionSource<bool> gate;
         [NonSerialized] public CancellationToken token;
+        [NonSerialized] public IProgress<float> progress;
+        [InlineButton(nameof(Restricted))] public int protectedCount = 0;
+        [Button, DisableIf(nameof(restrict))] public void Restricted() => protectedCount++;
+
+        [Button] public void UpdateOrFail()
+        {
+            protectedCount++;
+            if (restrict) throw new InvalidOperationException("Failed on second object");
+        }
+
+        [Button, HideIf(nameof(restrict))]
+        public Task Working(CancellationToken cancellationToken)
+        {
+            restrict = true;
+            return StartAsync(cancellationToken);
+        }
+
+        public sealed class Operation
+        {
+            public readonly TaskCompletionSource<bool> Gate = new();
+            public int starts;
+            [Button] public Task Run()
+            {
+                starts++;
+                return Gate.Task;
+            }
+        }
+
+        [ShowInInspector] public Operation Primary { get; set; }
+        [ShowInInspector] public Operation Alias { get; set; }
+
+        public sealed class BackgroundTask
+        {
+            public bool busy;
+            public readonly TaskCompletionSource<bool> Gate = new();
+            [Button]
+            public Task Run(CancellationToken token)
+            {
+                busy = true;
+                token.Register(() => Gate.TrySetCanceled());
+                return Gate.Task;
+            }
+        }
+
+        [ShowInInspector, InlineProperty, DisableIf(nameof(Busy))]
+        public BackgroundTask Work { get; set; } = new();
+        private bool Busy => Work.busy;
+
+        [Button]
+        public Task StartOrFail()
+        {
+            if (restrict) throw new InvalidOperationException("Failed to start");
+            return StartAsync();
+        }
+
+        [Button]
+        public Task ReportAsync(IProgress<float> reporter)
+        {
+            progress = reporter;
+            gate = new TaskCompletionSource<bool>();
+            return gate.Task;
+        }
 
         [Button]
         public static void StaticRun() => staticRuns++;

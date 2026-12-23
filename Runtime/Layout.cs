@@ -104,11 +104,14 @@ namespace Unispect
 
     [Conditional("UNITY_EDITOR")]
     [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property | AttributeTargets.Method)]
-    public sealed class GroupNextAttribute : Attribute
+    public class GroupNextAttribute : Attribute
     {
         public string Name { get; }
         public GroupNextAttribute(string name = null) => Name = name;
     }
+
+    [Conditional("UNITY_EDITOR")]
+    public sealed class UnGroupNextAttribute : GroupNextAttribute { }
 
     [Conditional("UNITY_EDITOR")]
     [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property | AttributeTargets.Method)]

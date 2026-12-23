@@ -127,9 +127,9 @@ namespace Unispect.Editor
                 }
             }
 
-            var indices = new Dictionary<object, int>();
+            var indices = new Dictionary<object, int>((Value as ICollection)?.Count ?? 0);
             var empty = new object();
-            foreach ((object item, int index, string path) in Items(rows))
+            foreach ((object item, int index) in Items(rows))
             {
                 object key = item;
                 if (rule.Member != null && item != null &&
@@ -141,24 +141,26 @@ namespace Unispect.Editor
                 if (key == null || key is Object obj && !obj)
                     key = empty;
                 if (indices.TryGetValue(key, out int first))
-                    Invalid(rule, $"Duplicate of element {first}.", path);
+                    Invalid(rule, $"Duplicate of element {first}.", ItemPath(index));
                 else
                     indices.Add(key, index);
             }
         }
 
-        private IEnumerable<(object item, int index, string path)> Items(int[] rows)
+        private string ItemPath(int index) =>
+            $"{_context.Path}.Array.data[{index}]" + (Value is IDictionary ? ".value" : "");
+
+        private IEnumerable<(object item, int index)> Items(int[] rows)
         {
             if (Value == null)
                 yield break;
             IEnumerable values = Value is IDictionary dictionary ? dictionary.Values : (IEnumerable)Value;
-            string suffix = Value is IDictionary ? ".value" : "";
             int i = 0;
             foreach (object item in values)
             {
                 _token.ThrowIfCancellationRequested();
                 int index = rows == null ? i : rows[i];
-                yield return (item, index, $"{_context.Path}.Array.data[{index}]{suffix}");
+                yield return (item, index);
                 i++;
             }
         }
@@ -172,8 +174,8 @@ namespace Unispect.Editor
             else if (element == null)
                 CheckScope(Value, _context.Path, rule);
             else
-                foreach ((object item, _, string path) in Items(rows))
-                    CheckScope(item, path, rule);
+                foreach ((object item, int index) in Items(rows))
+                    CheckScope(item, ItemPath(index), rule);
         }
 
         private void CheckScope(object value, string path, ValidationAttribute rule)

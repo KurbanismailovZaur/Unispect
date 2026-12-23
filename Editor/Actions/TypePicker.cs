@@ -109,9 +109,9 @@ namespace Unispect.Editor
                 bool recover = _missing != null;
                 _summary.text = _plan.Kept.Count == 0
                     ? recover ? "No compatible fields to recover." : type == null ? "Remove this reference." : "Use default values."
-                    : $"{(recover ? "Recover" : "Keep")} ({_plan.Kept.Count})  {string.Join(", ", _plan.Kept)}";
+                    : $"{(recover ? "Recover" : "Keep")} ({_plan.Kept.Count}) · {string.Join(", ", _plan.Kept)}";
                 if (_plan.Lost.Count > 0)
-                    _loss.text = $"Discard ({_plan.Lost.Count})  {string.Join(", ", _plan.Lost)}";
+                    _loss.text = $"Discard ({_plan.Lost.Count}) · {string.Join(", ", _plan.Lost)}";
                 if (recover && _plan.Kept.Count == 0)
                     return;
                 if (_unresolved || recover && _plan.Lost.Count > 0)

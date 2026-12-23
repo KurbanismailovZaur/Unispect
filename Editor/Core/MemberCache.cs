@@ -92,8 +92,12 @@ namespace Unispect.Editor
                        Get<ShowInInspectorAttribute>(property) != null;
             if (member is not FieldInfo field) return false;
             if (field.IsDefined(typeof(ShowInInspectorAttribute), true)) return true;
-            if (field.IsStatic || field.IsLiteral || field.IsInitOnly || field.IsNotSerialized ||
-                field.IsDefined(typeof(HideInInspector), true)) return false;
+            return !field.IsDefined(typeof(HideInInspector), true) && IsSerializedCandidate(field);
+        }
+
+        internal static bool IsSerializedCandidate(FieldInfo field)
+        {
+            if (field.IsStatic || field.IsLiteral || field.IsInitOnly || field.IsNotSerialized) return false;
             if (field.IsDefined(typeof(SerializeField), true) || field.IsDefined(typeof(SerializeReference), true))
                 return true;
             if (!field.IsPublic) return false;

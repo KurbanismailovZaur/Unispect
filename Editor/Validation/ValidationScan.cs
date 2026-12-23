@@ -76,9 +76,8 @@ namespace Unispect.Editor
                             _issues.Add(new ValidationIssue(new ValidationLocation(current, Path), "", "MissingScript",
                                 ValidationResult.Error("A component has a missing script.")));
                     }
-                    else if (component is MonoBehaviour && (selected || Match(component)))
-                        yield return component;
-                    else if (!selected && component is not MonoBehaviour && Match(component))
+                    else if (selected ? component is MonoBehaviour || ValidationPlan.HasValidator(component.GetType()) :
+                             Match(component))
                         yield return component;
                 }
                 if (!transform)
@@ -159,7 +158,9 @@ namespace Unispect.Editor
                     Problem("An asset is missing or cannot be deserialized.");
                     continue;
                 }
-                if ((asset is ScriptableObject || !string.IsNullOrEmpty(_globalId)) && Match(asset))
+                if ((asset is ScriptableObject || !string.IsNullOrEmpty(_globalId) ||
+                    asset is not (GameObject or Component) && ValidationPlan.HasValidator(asset.GetType())) &&
+                    Match(asset))
                     yield return asset;
             }
         }

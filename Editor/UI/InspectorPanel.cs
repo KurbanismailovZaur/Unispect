@@ -12,6 +12,7 @@ namespace Unispect.Editor
         private readonly ToolbarSearchField _search;
         private readonly VisualElement _fields;
         private readonly Label _empty;
+        private readonly VisualElement _pending = new() { name = "usp-pending" };
 
         internal InspectorSession Session { get; }
 
@@ -38,11 +39,24 @@ namespace Unispect.Editor
             };
             _search.style.flexGrow = 1;
             _search.style.minWidth = 0;
-            _search.RegisterValueChangedCallback(evt => session.Search(evt.newValue));
+            IVisualElementScheduledItem deferred = null;
+            _search.RegisterValueChangedCallback(evt =>
+            {
+                if (!session.HasLargeCollection || _search.panel == null || string.IsNullOrEmpty(evt.newValue))
+                {
+                    deferred?.Pause();
+                    session.Search(evt.newValue);
+                    return;
+                }
+                deferred ??= _search.schedule.Execute(() => session.Search(_search.value));
+                deferred.ExecuteLater(130);
+            });
+            _search.RegisterCallback<DetachFromPanelEvent>(_ => deferred?.Pause());
             bar.Add(_search);
             if (session.Targets.Length > 1)
                 bar.Add(Theme.Label($"{session.Targets.Length} objects", "usp-muted"));
             Add(bar);
+            Add(_pending);
             session.AddIssues(null, this);
             _fields = InspectorRenderer.Children(session, null, false);
             Add(_fields);
@@ -53,6 +67,7 @@ namespace Unispect.Editor
             if (_fields.childCount < 4 && !session.Decorated)
                 bar.style.display = DisplayStyle.None;
             session.Navigated += Navigate;
+            session.Refreshed += QueueActions;
             session.SearchChanged += () => schedule.Execute(UpdateEmpty);
             RegisterCallback<AttachToPanelEvent>(OnAttach);
             RegisterCallback<DetachFromPanelEvent>(OnDetach);
@@ -63,11 +78,47 @@ namespace Unispect.Editor
         {
             if (evt.target != this) return;
             Session.Attach();
+            ActionInvocation.changed += OnAction;
+            QueueActions();
         }
 
         private void OnDetach(DetachFromPanelEvent evt)
         {
-            if (evt.target == this) Session.Detach();
+            if (evt.target != this) return;
+            ActionInvocation.changed -= OnAction;
+            Session.Detach();
+        }
+
+        private void OnAction(ActionInvocation _) => QueueActions();
+
+        private void QueueActions()
+        {
+            if (ActionInvocation.AnyRunning || _pending.childCount != 0)
+                schedule.Execute(ShowPending);
+        }
+
+        // Условие на родительской группе может скрыть или заблокировать всё
+        // поддерево во время работы метода. Отмену оставляем доступной над полями.
+        internal void ShowPending()
+        {
+            _pending.Clear();
+            if (!Session.Alive || !ActionInvocation.AnyRunning) return;
+            bool Available(Button stop)
+            {
+                if (!stop.enabledInHierarchy) return false;
+                for (VisualElement item = stop; item != null && item != this; item = item.parent)
+                    if (item.style.display.value == DisplayStyle.None ||
+                        item.resolvedStyle.display == DisplayStyle.None) return false;
+                return true;
+            }
+            var buttons = _fields.Query<Button>("usp-stop").ToList();
+            foreach (var job in ActionInvocation.CancellableFor(Session.Targets))
+            {
+                if (buttons.Any(stop => stop.userData == job && Available(stop))) continue;
+                var button = new Button(() => { job.Cancel(); QueueActions(); })
+                    { name = "usp-stop-hidden", text = "Stop " + job.Name };
+                _pending.Add(button);
+            }
         }
 
         private void UpdateEmpty()

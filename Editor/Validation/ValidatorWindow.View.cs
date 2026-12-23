@@ -49,6 +49,7 @@ namespace Unispect.Editor
         private static Button AddButton(VisualElement parent, string text, Action action, bool accent = false)
         {
             var button = new Button(action) { text = text };
+            button.AddToClassList("usp-validator-button");
             if (accent)
                 button.AddToClassList("usp-accent");
             parent.Add(button);

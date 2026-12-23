@@ -101,6 +101,7 @@ namespace Unispect.Editor
             if (IsMap)
             {
                 RefreshMap();
+                if (Count >= 250) Node.Session.HasLargeCollection = true;
                 return;
             }
 
@@ -113,6 +114,7 @@ namespace Unispect.Editor
                 Count = Math.Min(Count, count);
                 MaxCount = Math.Max(MaxCount, count);
             }
+            if (MaxCount >= 250) Node.Session.HasLargeCollection = true;
         }
 
         internal IList List(int target) => _lists[target];

@@ -43,7 +43,6 @@ namespace Unispect.Editor
                 FailOnWarnings = failOnWarnings
             };
             ValidationReport report = await UnispectValidator.ScanAsync(options, cmd.CancellationToken);
-            cmd.CancellationToken.ThrowIfCancellationRequested();
             cmd.Result.Write(report.ToData());
             if (report.Status == ValidationStatus.Passed)
                 return ExitCode.Success;

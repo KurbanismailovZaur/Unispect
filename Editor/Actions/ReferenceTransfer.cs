@@ -84,6 +84,11 @@ namespace Unispect.Editor
                 bool compatible = sameOwner ? destination.Type.IsAssignableFrom(type) :
                     value == null ? destination.Type.IsAssignableFrom(slot.Type) :
                     destination.Type.IsInstanceOfType(value);
+                // Даже совпадающий List<Base> теряет производные типы, null и общие
+                // ссылки при переходе из SerializeReference к сериализации по значению.
+                if (managed && slot.Member.IsDefined(typeof(SerializeReference)) &&
+                    !destination.Member.IsDefined(typeof(SerializeReference)))
+                    compatible = false;
                 // Встроенное поле Unity отбрасывает данные производного типа и не представляет циклы.
                 if (managed && value != null && !(value is UnityEngine.Object) &&
                     !destination.Member.IsDefined(typeof(SerializeReference)) &&
@@ -104,7 +109,7 @@ namespace Unispect.Editor
             {
                 foreach (FieldInfo field in type.GetFields(flags))
                 {
-                    if (field.IsInitOnly || field.IsLiteral || field.IsNotSerialized && managed)
+                    if (field.IsInitOnly || field.IsLiteral || managed && !MemberCache.IsSerializedCandidate(field))
                         continue;
                     if (field.IsPublic || field.IsDefined(typeof(SerializeField)) ||
                         field.IsDefined(typeof(SerializeReference)) || !managed && field.IsDefined(typeof(ShowInInspectorAttribute)))

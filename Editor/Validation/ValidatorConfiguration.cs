@@ -15,10 +15,8 @@ namespace Unispect.Editor
             attribute is ConditionAttribute or OnValueChangedAttribute or DropdownAttribute or
                 SliderAttribute or MinMaxSliderAttribute or AssetDropdownAttribute or EnumToggleButtonsAttribute or
                 SceneAttribute or TagAttribute or LayerAttribute or AnimatorParameterAttribute or
-                MaterialPropertyAttribute or PropertyTextAreaAttribute or InfoBoxAttribute ||
-            attribute.GetType().Assembly == typeof(ShowInInspectorAttribute).Assembly &&
-                attribute.GetType().Name is "TypeFilterAttribute" or "InlineButtonAttribute" or
-                "ListDrawerSettingsAttribute" or "TableListAttribute" or "DictionaryDrawerSettingsAttribute";
+                MaterialPropertyAttribute or PropertyTextAreaAttribute or InfoBoxAttribute or
+                TypeFilterAttribute or ButtonAttribute or InlineButtonAttribute or CollectionDrawerAttribute;
 
         internal static void Check(ValidationContext context, Attribute attribute, Action<string> problem)
         {
@@ -38,6 +36,12 @@ namespace Unispect.Editor
                 Type actual = MemberCache.TypeOf(source);
                 if (expected != null && !expected.IsAssignableFrom(actual) && !actual.IsAssignableFrom(expected))
                     Error($"'{member}' must provide {expected.Name}.");
+            }
+
+            void Action(MethodInfo method)
+            {
+                string problem = ActionAwaiter.Unsupported(method) ?? ActionArguments.Unsupported(method);
+                if (problem != null) Error(problem);
             }
 
             switch (attribute)
@@ -65,8 +69,9 @@ namespace Unispect.Editor
                 case MinMaxSliderAttribute range:
                     if (type != typeof(Vector2) && type != typeof(Vector2Int))
                         Error("expects Vector2 or Vector2Int.");
-                    if (range.Min > range.Max)
-                        Error("minimum exceeds maximum.");
+                    if (!(range.Min < range.Max) || type == typeof(Vector2Int) &&
+                        Mathf.CeilToInt(range.Min) > Mathf.FloorToInt(range.Max))
+                        Error("the limits must increase and include a valid value.");
                     break;
                 case EnumToggleButtonsAttribute when !type.IsEnum:
                     Error("expects an enum.");
@@ -93,32 +98,40 @@ namespace Unispect.Editor
                 case InfoBoxAttribute info when !string.IsNullOrEmpty(info.VisibleIf):
                     Source(info.VisibleIf);
                     break;
-                default:
-                    if (attribute.GetType().Assembly != typeof(ShowInInspectorAttribute).Assembly)
-                        return;
-                    switch (name)
+                case TypeFilterAttribute filter:
+                    Source(filter.Method, typeof(IEnumerable<Type>));
+                    break;
+                case ButtonAttribute when context.Member is MethodInfo method:
+                    Action(method);
+                    break;
+                case InlineButtonAttribute inline:
+                    MethodInfo selected = ActionView.InlineMethod(owner, inline.Method);
+                    if (selected == null)
+                        Error($"cannot resolve '{inline.Method}' on {owner.Name}.");
+                    else
+                        Action(selected);
+                    break;
+                case CollectionDrawerAttribute collection:
+                    if (collection.PageSize is < 1 or > 500)
+                        Error("page size must be between 1 and 500.");
+                    if (collection is DictionaryDrawerSettingsAttribute dictionary)
                     {
-                        case "TypeFilter":
-                            Source(MethodName(attribute), typeof(IEnumerable<Type>));
-                            break;
-                        case "InlineButton":
-                            string method = MethodName(attribute);
-                            if (!MemberCache.Hierarchy(owner).Any(t =>
-                                t.GetMethods(MemberCache.Declared).Any(m => m.Name == method)))
-                                Error($"cannot find '{method}' on {owner.Name}.");
-                            break;
-                        case "ListDrawerSettings" or "TableList" when !typeof(IList).IsAssignableFrom(type):
-                            Error("expects an array or list.");
-                            break;
-                        case "DictionaryDrawerSettings" when !typeof(IDictionary).IsAssignableFrom(type):
-                            Error("expects a dictionary.");
-                            break;
+                        if (!MemberNode.IsDictionary(type)) Error("expects a dictionary.");
+                        if (dictionary.KeyWidth is < 0.1f or > 0.9f)
+                            Error("key width must be between 0.1 and 0.9.");
+                    }
+                    else if (!MemberNode.IsList(type))
+                        Error("expects an array or list.");
+                    else if (collection is TableListAttribute { Columns: { Length: > 0 } } table)
+                    {
+                        var item = type.IsArray ? type.GetElementType() : type.GetGenericArguments()[0];
+                        var members = MemberCache.Members(item);
+                        foreach (string column in table.Columns)
+                            if (!members.Any(m => m.Name == column && !MemberCache.IsStatic(m)))
+                                Error($"cannot find column '{column}' on {item.Name}.");
                     }
                     break;
             }
         }
-
-        private static string MethodName(Attribute attribute) =>
-            attribute.GetType().GetProperty("Method")?.GetValue(attribute) as string;
     }
 }

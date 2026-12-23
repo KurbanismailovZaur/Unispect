@@ -22,6 +22,7 @@ namespace Unispect.Editor
         internal Object[] Targets { get; }
         internal bool Alive => !_disposed && Targets.Length > 0 && Targets.All(x => x);
         internal bool Decorated { get; }
+        internal bool HasLargeCollection { get; set; }
         internal string Query { get; private set; } = "";
         internal string RevealPath { get; private set; }
         internal event Action Refreshed;
@@ -48,6 +49,7 @@ namespace Unispect.Editor
             if (_attached || !Alive) return;
             _attached = true;
             Undo.undoRedoPerformed += Refresh;
+            EditorApplication.playModeStateChanged += OnPlayMode;
             IgnoredWarnings.instance.Changed += Refresh;
             InspectorNavigation.Requested += OnReveal;
             InspectorNavigation.Consume(this);
@@ -58,6 +60,7 @@ namespace Unispect.Editor
             if (!_attached) return;
             _attached = false;
             Undo.undoRedoPerformed -= Refresh;
+            EditorApplication.playModeStateChanged -= OnPlayMode;
             IgnoredWarnings.instance.Changed -= Refresh;
             InspectorNavigation.Requested -= OnReveal;
             CancelRefresh();
@@ -73,6 +76,14 @@ namespace Unispect.Editor
             Navigated = null;
         }
 
+        private void OnPlayMode(PlayModeStateChange state)
+        {
+            CancelRefresh();
+            _change = null;
+            if (state is PlayModeStateChange.EnteredEditMode or PlayModeStateChange.EnteredPlayMode)
+                Flush();
+        }
+
         internal MemberNode Root(MemberInfo member) => new(this, member);
 
         internal VisualElement Draw(MemberNode node, bool compact = false) => InspectorRenderer.Draw(node, compact);
@@ -83,8 +94,11 @@ namespace Unispect.Editor
         internal void AddIssues(MemberNode node, VisualElement host) => _validation.Add(node, host);
         internal void SetGroup(string path, params string[] labels) => _search.SetGroup(path, labels);
         internal bool Matches(MemberNode node) => _search.Matches(node);
+        internal bool[] MatchingRows(CollectionModel model) => _search.Rows(model);
         internal bool IsRevealed(string path) => !string.IsNullOrEmpty(RevealPath) &&
             (RevealPath == path || RevealPath.StartsWith(path + ".", StringComparison.Ordinal));
+
+        internal void EndReveal() => RevealPath = null;
 
         internal void Search(string query)
         {
@@ -128,13 +142,13 @@ namespace Unispect.Editor
             }
             _change = path;
             _pending = true;
-            EditorApplication.delayCall += Flush;
+            EditorApplication.update += Flush;
         }
 
         private void CancelRefresh()
         {
             if (!_pending) return;
-            EditorApplication.delayCall -= Flush;
+            EditorApplication.update -= Flush;
             _pending = false;
         }
 

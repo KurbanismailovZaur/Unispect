@@ -81,7 +81,10 @@ namespace Unispect.Editor
                         foldout.RegisterValueChangedCallback(evt =>
                         {
                             if (evt.target == foldout && _session.Query == "")
+                            {
+                                _session.EndReveal();
                                 SessionState.SetBool(_key, evt.newValue);
+                            }
                         });
                         _session.BindRefresh(root, () => foldout.SetValueWithoutNotify(
                             _session.Query != "" || nodes.Any(n => _session.IsRevealed(n.Path)) ||
@@ -164,6 +167,7 @@ namespace Unispect.Editor
                 var selected = SessionState.GetString(_key, "");
                 void Select(string name)
                 {
+                    _session.EndReveal();
                     selected = name;
                     SessionState.SetString(_key, name);
                     Sync();

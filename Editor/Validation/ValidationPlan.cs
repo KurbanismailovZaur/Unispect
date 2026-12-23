@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using UnityEditor;
+using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace Unispect.Editor
@@ -20,9 +21,11 @@ namespace Unispect.Editor
             {
                 Member = member;
                 Attributes = attributes;
-                Dynamic = member is PropertyInfo || attributes.Any(a =>
+                Dynamic = member is PropertyInfo || member.IsDefined(typeof(SerializeReference)) || attributes.Any(a =>
                     a is ValidateInputAttribute or RequiredGetAttribute or PathExistsAttribute ||
-                    a is UniqueAttribute { Member: not null } ||
+                    a is UniqueAttribute { Member: not null } unique &&
+                        MemberCache.Resolve(FieldValidation.ElementType(MemberCache.TypeOf(member)), unique.Member)
+                            is not FieldInfo { IsStatic: false } ||
                     _extensions.Any(v => v.AttributeType?.IsInstanceOfType(a) == true));
             }
         }
@@ -31,12 +34,30 @@ namespace Unispect.Editor
 
         private static readonly Dictionary<Type, ValidationPlan> _plans = new();
         private static readonly List<ValidationExtension> _extensions = new();
+        private static readonly Dictionary<Type, bool> _customTargets = new();
         private static readonly List<string> _errors = new();
         private static bool _loaded;
 
         internal static IReadOnlyList<ValidationExtension> Extensions => _extensions;
         internal static IReadOnlyList<string> Errors => _errors;
         internal Field[] Fields { get; }
+
+        internal static bool HasValidator(Type type)
+        {
+            if (!_loaded) LoadExtensions();
+            if (!_customTargets.TryGetValue(type, out bool found))
+                _customTargets[type] = found = _extensions.Any(v => v.TargetType?.IsAssignableFrom(type) == true);
+            return found;
+        }
+
+        internal static IEnumerable<Type> ExtraAssetTypes()
+        {
+            if (!_loaded) LoadExtensions();
+            return _extensions.Select(v => v.TargetType)
+                .Where(t => t != null && t != typeof(Object) && t != typeof(GameObject) &&
+                            !typeof(Component).IsAssignableFrom(t) && !typeof(ScriptableObject).IsAssignableFrom(t))
+                .Distinct();
+        }
 
         private ValidationPlan(Type type)
         {
@@ -50,6 +71,12 @@ namespace Unispect.Editor
                 {
                     if (member is not FieldInfo && member is not PropertyInfo)
                         continue;
+                    if (member is FieldInfo field && MemberCache.IsSerializedCandidate(field) &&
+                        CanDescend(field.FieldType))
+                    {
+                        candidates.Add(member);
+                        continue;
+                    }
                     if (member.GetCustomAttributesData().Any(data =>
                             typeof(ValidationAttribute).IsAssignableFrom(data.AttributeType) ||
                             _extensions.Any(v => v.AttributeType?.IsAssignableFrom(data.AttributeType) == true)))
@@ -109,6 +136,7 @@ namespace Unispect.Editor
         {
             _plans.Clear();
             _extensions.Clear();
+            _customTargets.Clear();
             _errors.Clear();
             _loaded = false;
         }

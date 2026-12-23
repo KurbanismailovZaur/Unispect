@@ -143,6 +143,7 @@ namespace Unispect.Editor
                 var session = Model.Node.Session;
                 var count = Model.Count;
                 Model.Refresh();
+                if (!string.IsNullOrEmpty(session.Query) && !Model.MultipleMaps) session.MatchingRows(Model);
                 var changed = count != Model.Count || _global != session.Query;
                 if (_global != session.Query)
                 {

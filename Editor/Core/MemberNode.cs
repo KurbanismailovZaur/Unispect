@@ -164,7 +164,7 @@ namespace Unispect.Editor
                 {
                     SerializedObject.SetIsDifferentCacheDirty();
                     SerializedObject.Update();
-                    Session.Refresh(Path);
+                    Session.Refresh(RefreshPath());
                 }
             }
         }
@@ -199,7 +199,16 @@ namespace Unispect.Editor
         {
             if (!Session.Alive) return;
             InvokeCallbacks();
-            Session.Refresh(Path);
+            Session.Refresh(RefreshPath());
+        }
+
+        private string RefreshPath()
+        {
+            if (Member is MethodInfo || HasCallbacks()) return null;
+            for (var node = this; node != null; node = node.Parent)
+                if (node.Member is PropertyInfo || node.Get<SerializeReference>() != null)
+                    return null;
+            return Path;
         }
 
         internal static void RecordTarget(Object target)

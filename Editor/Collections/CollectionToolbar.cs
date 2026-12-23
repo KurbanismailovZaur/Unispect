@@ -49,6 +49,8 @@ namespace Unispect.Editor
                 _fold = new Foldout { text = title, value = panel.Expanded };
                 _fold.RegisterValueChangedCallback(evt =>
                 {
+                    if (evt.target != _fold) return;
+                    Model.Node.Session.EndReveal();
                     panel.Expanded = evt.newValue;
                     panel.Render();
                 });
@@ -113,7 +115,10 @@ namespace Unispect.Editor
                 _search.RegisterValueChangedCallback(_ =>
                 {
                     if (_search.panel == null || Model.Count < 250)
+                    {
+                        _pending?.Pause();
                         panel.Filter(_search.value, _errors.value);
+                    }
                     else
                     {
                         View.Query = _search.value ?? string.Empty;

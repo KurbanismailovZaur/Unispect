@@ -9,6 +9,17 @@ namespace Unispect.Editor
 {
     internal static class ValueField
     {
+        internal static bool Supports(Type type) => type.IsEnum || typeof(Object).IsAssignableFrom(type) ||
+            type == typeof(bool) || type == typeof(string) || type == typeof(char) || type == typeof(int) ||
+            type == typeof(uint) || type == typeof(long) || type == typeof(ulong) || type == typeof(float) ||
+            type == typeof(double) || type == typeof(byte) || type == typeof(sbyte) || type == typeof(short) ||
+            type == typeof(ushort) || type == typeof(Vector2) || type == typeof(Vector3) || type == typeof(Vector4) ||
+            type == typeof(Vector2Int) || type == typeof(Vector3Int) || type == typeof(Rect) ||
+            type == typeof(RectInt) || type == typeof(Bounds) || type == typeof(BoundsInt) ||
+            type == typeof(Hash128) || type == typeof(Quaternion) || type == typeof(Color) ||
+            type == typeof(Color32) || type == typeof(LayerMask) || type == typeof(AnimationCurve) ||
+            type == typeof(Gradient);
+
         internal static VisualElement Create(Type type, string label, object value, Action<object> changed,
             bool mixed = false)
         {

@@ -45,6 +45,11 @@ namespace Unispect.Tests
 
         [Dropdown(nameof(Possible))] public string chosen = "all";
         [Slider(0, 10)] public float weight = 3;
+        [MinMaxSlider(0, 100)] public Vector2 span = new(1, 10);
+        [MinMaxSlider(0, 100)] public Vector2Int counts = new(2, 20);
+        [Required] public string requiredName = "ready";
+        [OnValueChanged(nameof(ClearName))] public int revision = 0;
+        private void ClearName() => requiredName = "";
         [ReadOnly] public string id = "alpha";
         [Button] private void Restore() => amount = 1;
         private void Observe(int value)

@@ -44,6 +44,7 @@ namespace Unispect.Editor
 
         private static VisualElement SliderField(MemberNode node, string label, SliderAttribute settings, Action<object> set)
         {
+            bool updating = false;
             float Limit(int target, string member, float fallback)
             {
                 if (string.IsNullOrEmpty(member)) return fallback;
@@ -74,11 +75,16 @@ namespace Unispect.Editor
                     int lo = Mathf.CeilToInt(min), hi = Mathf.FloorToInt(max);
                     field.SetEnabled(hi >= lo);
                     if (hi < lo) return;
-                    field.SetValueWithoutNotify(Mathf.Clamp((int)node.Read(0), lo, hi));
-                    field.lowValue = lo;
-                    field.highValue = hi;
+                    updating = true;
+                    try
+                    {
+                        field.lowValue = lo;
+                        field.highValue = hi;
+                        field.SetValueWithoutNotify(Mathf.Clamp((int)node.Read(0), lo, hi));
+                    }
+                    finally { updating = false; }
                 });
-                BindSlider(field, (int)node.Read(0), x => set(x), node);
+                BindSlider(field, (int)node.Read(0), x => { if (!updating) set(x); }, node);
                 container.Add(field);
                 return container;
             }
@@ -91,11 +97,16 @@ namespace Unispect.Editor
                     var (min, max) = Range();
                     field.SetEnabled(max >= min);
                     if (max < min) return;
-                    field.SetValueWithoutNotify(Mathf.Clamp((float)node.Read(0), min, max));
-                    field.lowValue = min;
-                    field.highValue = max;
+                    updating = true;
+                    try
+                    {
+                        field.lowValue = min;
+                        field.highValue = max;
+                        field.SetValueWithoutNotify(Mathf.Clamp((float)node.Read(0), min, max));
+                    }
+                    finally { updating = false; }
                 });
-                BindSlider(field, (float)node.Read(0), x => set(x), node);
+                BindSlider(field, (float)node.Read(0), x => { if (!updating) set(x); }, node);
                 container.Add(field);
                 return container;
             }
@@ -122,10 +133,12 @@ namespace Unispect.Editor
             bool integer = node.ValueType == typeof(Vector2Int);
             if (!integer && node.ValueType != typeof(Vector2)) throw new ArgumentException("MinMaxSlider expects Vector2 or Vector2Int.");
             if (!(settings.Max > settings.Min)) throw new ArgumentException("The upper limit must exceed the lower limit.");
+            int floor = Mathf.CeilToInt(settings.Min), ceiling = Mathf.FloorToInt(settings.Max);
+            if (integer && floor > ceiling) throw new ArgumentException("The interval must include an integer.");
             var controls = Theme.Box("usp-control");
             controls.style.flexGrow = 1;
-            var min = new FloatField {isDelayed = true};
-            var max = new FloatField {isDelayed = true};
+            var min = new FloatField {name = "usp-min", isDelayed = true};
+            var max = new FloatField {name = "usp-max", isDelayed = true};
             var slider = new MinMaxSlider(settings.Min, settings.Max, settings.Min, settings.Max);
             slider.style.flexGrow = 1;
             slider.style.minWidth = 35;
@@ -134,21 +147,47 @@ namespace Unispect.Editor
             controls.Add(slider);
             controls.Add(max);
 
-            void Set(Vector2 pair)
+            Vector2 Read(int i) => integer ? (Vector2)(Vector2Int)node.Read(i) : (Vector2)node.Read(i);
+            void Set(float? low, float? high)
             {
-                var v = new Vector2(Mathf.Clamp(pair.x, settings.Min, settings.Max),
-                    Mathf.Clamp(pair.y, settings.Min, settings.Max));
-                node.Set(_ => integer ? (object)Vector2Int.RoundToInt(v) : v, "Adjust " + node.Label);
+                if (!low.HasValue && !high.HasValue) return;
+                node.Set(i =>
+                {
+                    if (integer)
+                    {
+                        var current = (Vector2Int)node.Read(i);
+                        int x = low.HasValue ? Mathf.Clamp(Mathf.RoundToInt(low.Value), floor, ceiling) : current.x;
+                        int y = high.HasValue ? Mathf.Clamp(Mathf.RoundToInt(high.Value), floor, ceiling) : current.y;
+                        if (!high.HasValue) x = Math.Min(x, y);
+                        if (!low.HasValue) y = Math.Max(x, y);
+                        return new Vector2Int(x, y);
+                    }
+                    var original = Read(i);
+                    float a = low.HasValue ? Mathf.Clamp(low.Value, settings.Min, settings.Max) : original.x;
+                    float b = high.HasValue ? Mathf.Clamp(high.Value, settings.Min, settings.Max) : original.y;
+                    if (!high.HasValue) a = Mathf.Min(a, b);
+                    if (!low.HasValue) b = Mathf.Max(a, b);
+                    return new Vector2(a, b);
+                }, "Adjust " + node.Label);
             }
-            min.RegisterValueChangedCallback(evt =>
-                Set(new Vector2(Mathf.Min(evt.newValue, slider.maxValue), slider.maxValue)));
-            max.RegisterValueChangedCallback(evt =>
-                Set(new Vector2(slider.minValue, Mathf.Max(slider.minValue, evt.newValue))));
-            slider.RegisterValueChangedCallback(evt => Set(evt.newValue));
+            min.RegisterValueChangedCallback(evt => Set(evt.newValue, null));
+            max.RegisterValueChangedCallback(evt => Set(null, evt.newValue));
+            slider.RegisterValueChangedCallback(evt => Set(
+                evt.previousValue.x != evt.newValue.x ? evt.newValue.x : null,
+                evt.previousValue.y != evt.newValue.y ? evt.newValue.y : null));
             node.Session.BindRefresh(controls, () =>
             {
-                var value = integer ? (Vector2)(Vector2Int)node.Read(0) : (Vector2)node.Read(0);
-                min.showMixedValue = max.showMixedValue = slider.showMixedValue = node.IsMixed;
+                var value = Read(0);
+                bool mixedLow = false, mixedHigh = false;
+                for (int i = 1; i < node.Count; i++)
+                {
+                    var current = Read(i);
+                    mixedLow |= current.x != value.x;
+                    mixedHigh |= current.y != value.y;
+                }
+                min.showMixedValue = mixedLow;
+                max.showMixedValue = mixedHigh;
+                slider.showMixedValue = mixedLow || mixedHigh;
                 min.SetValueWithoutNotify(value.x);
                 max.SetValueWithoutNotify(value.y);
                 slider.SetValueWithoutNotify(value);

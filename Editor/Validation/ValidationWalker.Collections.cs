@@ -16,6 +16,9 @@ namespace Unispect.Editor
                     type.GetGenericArguments()[0] : null;
             if (element != null && !ValidationPlan.CanDescend(element))
                 return;
+            if (element is { IsSealed: true } && !typeof(IList).IsAssignableFrom(element) &&
+                !typeof(IDictionary).IsAssignableFrom(element) && ValidationPlan.For(element).Fields.Length == 0)
+                return;
             for (int i = 0; i < list.Count && _visited < 100000; i++)
             {
                 _token.ThrowIfCancellationRequested();
@@ -41,12 +44,12 @@ namespace Unispect.Editor
             foreach (int index in ignored.duplicateEntryIndices ?? Array.Empty<int>())
             {
                 skipped.Add(index);
-                Problem($"{path}.Array.data[{index}].key", "Dictionary", "Duplicate dictionary key.");
+                Problem($"{path}.Array.data[{index}].key", "Dictionary", "Duplicate key. Unity ignores this entry.");
             }
             foreach (int index in ignored.nullKeyEntryIndices ?? Array.Empty<int>())
             {
                 skipped.Add(index);
-                Problem($"{path}.Array.data[{index}].key", "Dictionary", "Missing dictionary key.");
+                Problem($"{path}.Array.data[{index}].key", "Dictionary", "Null key. Unity ignores this entry.");
             }
             if (skipped.Count == 0)
                 return null;

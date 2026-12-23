@@ -64,11 +64,15 @@ namespace Unispect.Editor
             State previous = default;
             bool first = true;
             bool conditional = node.Get<ConditionAttribute>() != null;
+            bool action = node.Member is MethodInfo || node.Get<InlineButtonAttribute>() != null;
             bool cell = node.Parent?.IsElement == true || node.Parent != null &&
                         MemberNode.IsDictionary(node.Parent.ValueType);
             void Sync()
             {
                 var state = conditional ? Evaluate(node) : new State(true, node.CanWrite);
+                if (action && (body.ClassListContains("usp-active-action") ||
+                    body.Q<VisualElement>(className: "usp-active-action") != null))
+                    state = new State(true, true);
                 var visible = session.IsRevealed(node.Path) || state.Visible &&
                               (cell || session.Query == "" || session.Matches(node));
                 if (first || previous.Visible != visible)

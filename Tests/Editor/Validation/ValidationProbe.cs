@@ -22,6 +22,19 @@ namespace Unispect.Tests
             [SerializeReference] public Link next;
         }
 
+        [Serializable]
+        internal struct Pair
+        {
+            [Required(FixAction = nameof(FillA))] public string first;
+            [Required(FixAction = nameof(FillB))] public string second;
+            public int index;
+            private void FillA() => first = "A";
+            private void FillB() => second = "B";
+        }
+
+        [SerializeField, HideInInspector] private List<Pair> _hidden = new();
+        internal List<Pair> Hidden => _hidden;
+
         [Required(FixAction = nameof(ResetKey), FixLabel = "Restore default")]
         public string key = "ready";
         [RequiredGet(nameof(Source))] public string derived = "ready";

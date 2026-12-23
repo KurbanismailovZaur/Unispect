@@ -22,6 +22,18 @@ namespace Unispect.Tests
             target.name == Marker ? ValidationResult.Error("Test marker") : ValidationResult.Valid;
     }
 
+    internal sealed class ClipValidator : ObjectValidator<AnimationClip>
+    {
+        public override ValidationResult Validate(AnimationClip target) => target.name == "UnispectFixture72A"
+            ? ValidationResult.Warning("Missing track") : ValidationResult.Valid;
+    }
+
+    internal sealed class TransformValidator : ObjectValidator<Transform>
+    {
+        public override ValidationResult Validate(Transform target) => target.name == "UnispectFixture72A"
+            ? ValidationResult.Warning("Missing parent") : ValidationResult.Valid;
+    }
+
     internal sealed class ValidationTestScene : IDisposable
     {
         internal Scene Scene { get; } = EditorSceneManager.NewPreviewScene();
@@ -131,6 +143,21 @@ namespace Unispect.Tests
                 ValidationResult.Warning("Different"), order: warning.Order)), Is.False);
             Assert.That(restored.Matches(new ValidationIssue(warning.Location, "elsewhere", warning.Rule,
                 ValidationResult.Warning(warning.Message), order: warning.Order)), Is.False);
+        }
+
+        [Test]
+        public void ProjectScanIncludesRegisteredAssetAndComponentTypes()
+        {
+            AssetDatabase.CreateAsset(new AnimationClip(), _folder + "/UnispectFixture72A.anim");
+            using (var scene = new ValidationTestScene())
+            {
+                var root = scene.Create("Parent");
+                scene.Create("UnispectFixture72A").transform.SetParent(root.transform);
+                PrefabUtility.SaveAsPrefabAsset(root, _folder + "/Extra.prefab");
+            }
+            var report = UnispectValidator.Scan(new ValidationOptions { Root = _folder });
+            CollectionAssert.AreEquivalent(new[] { "Missing track", "Missing parent" },
+                report.Issues.Select(i => i.Message));
         }
 
         [Test]

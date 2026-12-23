@@ -44,7 +44,10 @@ namespace Unispect.Editor
         }
 
         /// <summary>Проверяет актуальность, применяет одно исправление с Undo и повторяет проверку.</summary>
-        public static bool TryFix(ValidationIssue issue, out string error)
+        public static bool TryFix(ValidationIssue issue, out string error) =>
+            TryFix(issue, issue?.Stamp, out error);
+
+        internal static bool TryFix(ValidationIssue issue, string expectedStamp, out string error)
         {
             error = null;
             if (issue?.CanFix != true)
@@ -73,7 +76,7 @@ namespace Unispect.Editor
                 using (var walker = new ValidationWalker(target, CancellationToken.None, true))
                 {
                     ValidationIssue current = walker.Run().FirstOrDefault(issue.Matches);
-                    if (current == null || current.Stamp != issue.Stamp)
+                    if (current == null || current.Stamp != expectedStamp)
                     {
                         error = "The value or validation result changed. Scan again.";
                         return false;

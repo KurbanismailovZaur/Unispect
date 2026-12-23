@@ -9,6 +9,46 @@ namespace Unispect.Tests
 {
     public sealed class CollectionProjectionTests : CollectionTestBase
     {
+        [Test]
+        public void TableStopsAtRepeatedCollectionReferences()
+        {
+            var row = new Subject.Recursive();
+            First.Tree.Add(row);
+            row.Children.Add(row);
+            var model = Inspect(nameof(Subject.Tree));
+            var root = CollectionView.Create(model.Node);
+            Assert.That(root.Query<Label>().ToList().Any(x => x.text?.StartsWith("Reference to") == true), Is.True);
+        }
+
+        [Test]
+        public void ReflectedNullRowCannotBePastedIntoAnInlineList()
+        {
+            First.Temp.Add(null);
+            var copied = new CollectionRows(Inspect(nameof(Subject.Temp)), new[] {0});
+            Assert.That(copied.CanPaste(Inspect(nameof(Subject.inlineLinks))), Is.False);
+            Assert.That(copied.CanPaste(Inspect(nameof(Subject.links))), Is.True);
+        }
+
+        [Test]
+        public void ManagedRowsCannotBePastedIntoAnInlineList()
+        {
+            First.links.Add(new Subject.Link());
+            var copied = new CollectionRows(Inspect(nameof(Subject.links)), new[] {0});
+            var destination = Inspect(nameof(Subject.inlineLinks));
+            Assert.That(copied.CanPaste(destination), Is.False);
+            Assert.Throws<System.InvalidOperationException>(() => new CollectionEdits(destination).Paste(copied));
+            Assert.That(First.inlineLinks, Is.Empty);
+        }
+
+        [Test]
+        public void InspectorSearchIncludesNestedSystemArrays()
+        {
+            First.table.Add(new Subject.Item { group = new Subject.Group { labels = new[] { "needle" } } });
+            var model = Inspect(nameof(Subject.table));
+            Session.Search("needle");
+            Assert.That(new CollectionProjection(model).Visible, Is.EqualTo(new[] {0}));
+        }
+
         private CollectionModel Table()
         {
             First.table = new List<Subject.Item>
@@ -99,6 +139,23 @@ namespace Unispect.Tests
             Assert.That(root.Q<VisualElement>("collection-row-3"), Is.Not.Null);
             Assert.That(root.Q<VisualElement>("usp:" + path), Is.Not.Null);
             Assert.That(root.Q<IntegerField>("collection-page").value, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void GlobalSearchCanMatchAHeaderThenRecomputeFromEditedValues()
+        {
+            var model = Table();
+            Session.Search("table");
+            var view = new CollectionProjection(model);
+            Assert.That(view.Count, Is.EqualTo(model.Count));
+            Session.Search("harbor");
+            view.Refresh();
+            Assert.That(view.Count, Is.EqualTo(1));
+            First.table[3] = new Subject.Item { title = "Replaced" };
+            Session.Refresh("table");
+            Session.Flush();
+            view.Refresh();
+            Assert.That(view.Count, Is.Zero);
         }
 
         [Test]

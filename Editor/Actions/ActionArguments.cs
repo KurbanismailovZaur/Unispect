@@ -12,14 +12,29 @@ namespace Unispect.Editor
         internal VisualElement View { get; } = new();
         internal string Error { get; }
 
+        internal static string Unsupported(MethodInfo method)
+        {
+            foreach (var parameter in method.GetParameters())
+            {
+                var type = parameter.ParameterType;
+                if (type == typeof(CancellationToken) || type == typeof(IProgress<float>)) continue;
+                if (type.IsArray && type.GetArrayRank() == 1) type = type.GetElementType();
+                if (!ValueField.Supports(Nullable.GetUnderlyingType(type) ?? type))
+                    return $"Cannot edit argument '{parameter.Name}' of type {parameter.ParameterType.Name}.";
+            }
+            return null;
+        }
+
         internal ActionArguments(MethodInfo method)
         {
             ParameterInfo[] parameters = method.GetParameters();
             Values = new object[parameters.Length];
+            Error = Unsupported(method);
+            if (Error != null) return;
             foreach (ParameterInfo parameter in parameters)
             {
                 Type type = parameter.ParameterType;
-                if (type == typeof(CancellationToken))
+                if (type == typeof(CancellationToken) || type == typeof(IProgress<float>))
                     continue;
 
                 int index = parameter.Position;

@@ -74,6 +74,7 @@ namespace Unispect.Editor
             // Если один из конструкторов завершится с ошибкой, ни одна цель не изменится.
             object[] values = latest._plans.Select(plan => plan.Create()).ToArray();
             _node.Set(index => values[index], _missing != null ? "Recover reference" : "Change reference type");
+            _missing?.CompleteRecovery(_node);
         }
     }
 }

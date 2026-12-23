@@ -46,6 +46,9 @@ namespace Unispect.Tests
             [AssetsOnly, SceneObjectsOnly] public Object conflicting = null;
             [Dropdown("MissingValues")] public int choice = 0;
             [Slider(5, 0)] public int range = 0;
+            [InlineButton("MissingAction")] public int missingButton = 0;
+            [Button] private void Unsupported(TimeSpan duration) { }
+            [TableList("MissingColumn")] public List<ValidationProbe.Link> rows = new();
 
             private void Wrong(string value) { }
             private bool Throw() => throw new InvalidOperationException("Bad callback");
@@ -148,7 +151,7 @@ namespace Unispect.Tests
                 {
                     "count", "fixedName", "shown", "hidden", "enabledValue", "disabledValue",
                     "invalidCallback", "invalidRule", "bounds", "scalar", "number", "notPath",
-                    "notComponent", "conflicting", "choice", "range"
+                    "notComponent", "conflicting", "choice", "range", "missingButton", "Unsupported", "rows"
                 };
                 CollectionAssert.IsSubsetOf(expected, issues.Where(i => i.Rule == "Configuration")
                     .Select(i => i.Path).ToArray());
@@ -220,6 +223,22 @@ namespace Unispect.Tests
             Assert.That(UnispectValidator.TryFix(issue, out string error), Is.False);
             Assert.That(error, Is.Not.Empty);
             Assert.That(_probe.retry, Is.EqualTo(original));
+        }
+
+        [Test]
+        public void BatchFixesBothFieldsInTheSameHiddenRowAndStillRejectsReordering()
+        {
+            _probe.Hidden.Add(new ValidationProbe.Pair { index = 1 });
+            _probe.Hidden.Add(new ValidationProbe.Pair { index = 2 });
+            var original = UnispectValidator.Check(_probe);
+            Assert.That(original.Count, Is.EqualTo(4));
+            _probe.Hidden.Reverse();
+            Assert.That(ValidationFixes.Apply(original, out _), Is.Zero);
+            var current = UnispectValidator.Check(_probe);
+            Assert.That(ValidationFixes.Apply(current, out string message), Is.EqualTo(4), message);
+            Assert.That(_probe.Hidden.All(row => row.first == "A" && row.second == "B"), Is.True);
+            Undo.PerformUndo();
+            Assert.That(UnispectValidator.Check(_probe).Count, Is.EqualTo(4));
         }
 
         [Test]

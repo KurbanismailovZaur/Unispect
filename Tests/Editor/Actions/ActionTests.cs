@@ -58,6 +58,154 @@ namespace Unispect.Tests
         }
 
         [Test]
+        public void InlineButtonChecksTheMethodConditionsForAllTargetsAndAgainAtExecution()
+        {
+            var second = ScriptableObject.CreateInstance<ActionTestAsset>();
+            try
+            {
+                second.restrict = true;
+                using var source = new SerializedObject(new Object[] { _asset, second });
+                using var session = new InspectorSession(source);
+                var field = session.Root(typeof(ActionTestAsset).GetField(nameof(ActionTestAsset.protectedCount)));
+                var view = ActionView.Inline(field, new IntegerField());
+                Assert.That(view.Q<Button>("usp-run").enabledSelf, Is.False);
+                var method = Method(nameof(ActionTestAsset.Restricted));
+                var job = ActionInvocation.Start(field, method, Array.Empty<object>(), "Must be blocked");
+                Assert.That(job.Error, Is.TypeOf<InvalidOperationException>());
+                Assert.That(_asset.protectedCount, Is.Zero);
+                Assert.That(second.protectedCount, Is.Zero);
+            }
+            finally { Object.DestroyImmediate(second); }
+        }
+
+        [Test]
+        public void ABlockedBusyActionKeepsItsStopButtonAccessible()
+        {
+            var window = ScriptableObject.CreateInstance<InspectionTestWindow>();
+            try
+            {
+                var method = Method(nameof(ActionTestAsset.Working));
+                var node = _session.Root(method);
+                var field = _session.Draw(node);
+                window.ShowUtility();
+                window.rootVisualElement.Add(field);
+                var job = ActionInvocation.Start(node, method, new ActionArguments(method).Values, "Work");
+                _session.Flush();
+                Assert.That(_asset.restrict, Is.True);
+                Assert.That(field.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+                Assert.That(field.Q<Button>("usp-stop").enabledInHierarchy, Is.True);
+                Assert.That(field.Q<Button>("usp-stop").style.display.value, Is.EqualTo(DisplayStyle.Flex));
+                job.Cancel();
+                ActionInvocation.Poll();
+                _session.Flush();
+                Assert.That(field.style.display.value, Is.EqualTo(DisplayStyle.None));
+            }
+            finally { window.Close(); }
+        }
+
+        [Test]
+        public void StopIsAccessibleWhenTheParentDisablesWhileRunning()
+        {
+            var window = ScriptableObject.CreateInstance<InspectionTestWindow>();
+            try
+            {
+                var panel = new InspectorPanel(_session);
+                window.ShowUtility();
+                window.rootVisualElement.Add(panel);
+                var property = _session.Root(typeof(ActionTestAsset).GetProperty(nameof(ActionTestAsset.Work)));
+                var method = typeof(ActionTestAsset.BackgroundTask).GetMethod(nameof(ActionTestAsset.BackgroundTask.Run));
+                var job = ActionInvocation.Start(property.Child(method), method,
+                    new ActionArguments(method).Values, "Work");
+                _session.Flush();
+                panel.ShowPending();
+                var button = panel.Q<Button>("usp-stop-hidden");
+                Assert.That(button, Is.Not.Null);
+                Assert.That(button.enabledInHierarchy, Is.True);
+                job.Cancel();
+                ActionInvocation.Poll();
+                panel.ShowPending();
+                Assert.That(panel.Q<Button>("usp-stop-hidden"), Is.Null);
+            }
+            finally
+            {
+                _asset.Work.Gate.TrySetCanceled();
+                ActionInvocation.Poll();
+                window.Close();
+            }
+        }
+
+        [Test]
+        public void ImmediateFailureAfterStartingAnotherOwnerSkipsRemainingOwners()
+        {
+            var second = ScriptableObject.CreateInstance<ActionTestAsset>();
+            var third = ScriptableObject.CreateInstance<ActionTestAsset>();
+            try
+            {
+                second.restrict = true;
+                using var source = new SerializedObject(new Object[] { _asset, second, third });
+                using var session = new InspectorSession(source);
+                var method = Method(nameof(ActionTestAsset.StartOrFail));
+                var job = ActionInvocation.Start(session.Root(method), method, Array.Empty<object>(), "Work");
+                Assert.That(job.IsRunning, Is.True);
+                Assert.That(job.Error, Is.TypeOf<InvalidOperationException>());
+                Assert.That(_asset.starts, Is.EqualTo(1));
+                Assert.That(third.starts, Is.Zero);
+            }
+            finally
+            {
+                _asset.gate?.TrySetResult(true);
+                third.gate?.TrySetResult(true);
+                ActionInvocation.Poll();
+                Undo.ClearUndo(second);
+                Undo.ClearUndo(third);
+                Object.DestroyImmediate(second);
+                Object.DestroyImmediate(third);
+            }
+        }
+
+        [Test]
+        public void SynchronousExceptionRevertsAllSerializedTargets()
+        {
+            var second = ScriptableObject.CreateInstance<ActionTestAsset>();
+            try
+            {
+                second.restrict = true;
+                using var source = new SerializedObject(new Object[] { _asset, second });
+                using var session = new InspectorSession(source);
+                var method = Method(nameof(ActionTestAsset.UpdateOrFail));
+                var job = ActionInvocation.Start(session.Root(method), method, Array.Empty<object>(), "Update");
+                Assert.That(job.Error, Is.TypeOf<InvalidOperationException>());
+                Assert.That(_asset.protectedCount, Is.Zero);
+                Assert.That(second.protectedCount, Is.Zero);
+            }
+            finally
+            {
+                Undo.ClearUndo(second);
+                Object.DestroyImmediate(second);
+            }
+        }
+
+        [Test]
+        public void TwoPathsToTheSameOwnerShareAnActionLock()
+        {
+            var operation = _asset.Primary = _asset.Alias = new ActionTestAsset.Operation();
+            var method = typeof(ActionTestAsset.Operation).GetMethod(nameof(ActionTestAsset.Operation.Run));
+            MemberNode Via(string property) => _session.Root(typeof(ActionTestAsset).GetProperty(property)).Child(method);
+            try
+            {
+                var first = ActionInvocation.Start(Via(nameof(ActionTestAsset.Primary)), method, Array.Empty<object>(), "Run");
+                var second = ActionInvocation.Start(Via(nameof(ActionTestAsset.Alias)), method, Array.Empty<object>(), "Run");
+                Assert.That(second, Is.SameAs(first));
+                Assert.That(operation.starts, Is.EqualTo(1));
+            }
+            finally
+            {
+                operation.Gate.TrySetResult(true);
+                ActionInvocation.Poll();
+            }
+        }
+
+        [Test]
         public void InlineButtonKeepsFieldAndInheritsMethodConfirmation()
         {
             var node = _session.Root(typeof(ActionTestAsset).GetField(nameof(ActionTestAsset.score)));
@@ -109,6 +257,30 @@ namespace Unispect.Tests
                 Undo.ClearUndo(second);
                 Object.DestroyImmediate(second);
             }
+        }
+
+        [Test]
+        public void ProgressIsInjectedClampedAndSharedAcrossInspectors()
+        {
+            var method = Method(nameof(ActionTestAsset.ReportAsync));
+            var node = _session.Root(method);
+            var args = new ActionArguments(method);
+            Assert.That(args.Error, Is.Null);
+            Assert.That(args.View.childCount, Is.Zero);
+            var job = ActionInvocation.Start(node, method, args.Values, "Report");
+            Assert.That(job.HasProgress, Is.True);
+            _asset.progress.Report(-1);
+            Assert.That(job.Fraction, Is.Zero);
+            _asset.progress.Report(0.25f);
+            _asset.progress.Report(float.NaN);
+            var view = ActionView.Create(node);
+            Assert.That(view.Q<ProgressBar>("usp-progress").value, Is.EqualTo(0.25f));
+            Assert.That(view.Q<Button>("usp-run").enabledSelf, Is.False);
+            _asset.progress.Report(2f);
+            Assert.That(job.Fraction, Is.EqualTo(1));
+            _asset.gate.SetResult(true);
+            ActionInvocation.Poll();
+            Assert.That(job.IsRunning, Is.False);
         }
 
         [Test]

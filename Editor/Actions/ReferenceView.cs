@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.UIElements;
 using UnityEngine.UIElements;
 using PopupWindow = UnityEditor.PopupWindow;
 
@@ -177,6 +178,7 @@ namespace Unispect.Editor
                         foldout.SetValueWithoutNotify(true);
                     initialized = true;
                     drawable = !mixed && previous[0] != null;
+                    if (body.panel != null && body.childCount > 0) body.Unbind();
                     body.Clear();
                     built = false;
                     foldout.style.display = drawable ? DisplayStyle.Flex : DisplayStyle.None;
@@ -198,7 +200,9 @@ namespace Unispect.Editor
                 if (!expanded || built)
                     return;
                 built = true;
-                body.Add(node.Session.Children(node));
+                var contents = node.Session.Children(node);
+                body.Add(contents);
+                if (body.panel != null) contents.Bind(node.SerializedObject);
             }
         }
     }

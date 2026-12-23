@@ -249,7 +249,7 @@ namespace Unispect.Editor
             Root.EnableInClassList("usp-c-error", invalid);
             var message = Model.Ignored(Index);
             _warning.text = message ?? string.Empty;
-            _warning.Show(message != null);
+            _warning.Show(message != null && !Model.Node.Session.HasErrors(Model.Path(Index) + ".key"));
             _grip.EnableInClassList("usp-c-draggable", _panel.View.CanMove);
             _grip.tooltip = _panel.View.CanMove
                 ? $"Row {Index} · drag to reorder, right-click for actions"

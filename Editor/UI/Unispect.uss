@@ -67,7 +67,7 @@
     margin-bottom: 1px;
     flex-shrink: 0;
 }
-.usp .usp-field.usp-revealed {
+.usp .usp-field.usp-revealed, .usp .usp-c-line.usp-revealed {
     background-color: var(--usp-reveal);
     border-left-width: 2px;
     border-left-color: var(--usp-link);
@@ -135,10 +135,11 @@
 .usp .usp-thumb { background-color: rgba(0,0,0,0.12); border-radius: 4px; margin: 4px 2px; }
 .usp .usp-value { flex-grow: 1; -unity-text-align: middle-left; white-space: normal; }
 .usp .usp-bar > .unity-foldout > .unity-foldout__toggle,
+.usp #usp-missing-references > .unity-foldout__toggle,
 .usp .usp-card > .unity-foldout > .unity-foldout__toggle { margin-left: 0; }
 .usp-validator > .usp-bar { padding: 5px 8px; min-height: 35px; flex-shrink: 0; }
 .usp-validator .usp-bar .unity-toggle { margin: 3px 6px; }
-.usp-validator .unity-button { min-width: 46px; min-height: 21px; padding: 2px 8px; }
+.usp-validator .usp-validator-button { min-width: 46px; min-height: 21px; padding: 2px 8px; }
 .usp-validator .usp-scan { min-width: 64px; }
 .usp-validator .usp-options { padding: 5px 8px; flex-shrink: 0; }
 .usp-validator .usp-ignored { margin: 4px 0; }

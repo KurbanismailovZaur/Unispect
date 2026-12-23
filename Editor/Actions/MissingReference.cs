@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 
@@ -51,5 +52,31 @@ namespace Unispect.Editor
         internal bool SameAs(MissingReference other) =>
             other != null && Id == other.Id && ClassName == other.ClassName && Namespace == other.Namespace &&
             Assembly == other.Assembly && Data == other.Data && Linked == other.Linked;
+
+        internal void CompleteRecovery(MemberNode node)
+        {
+            // После записи объекта Unity иногда продолжает возвращать уже заменённую
+            // запись. Удаляем только выбранный ID, если в графе не осталось других
+            // пустых ссылок, которым могут принадлежать эти данные.
+            var target = node.Targets[0];
+            if (!target || !SerializationUtility.HasManagedReferencesWithMissingTypes(target)) return;
+            using var source = new SerializedObject(target);
+            using var field = source.GetIterator();
+            bool descend = true;
+            bool written = false;
+            var ids = new HashSet<long>();
+            while (field.Next(descend))
+            {
+                descend = field.propertyType == SerializedPropertyType.Generic;
+                if (field.propertyType != SerializedPropertyType.ManagedReference) continue;
+                long id = field.managedReferenceId;
+                if (id < 0 || id == Id) return;
+                if (field.propertyPath == node.Path) written = true;
+                descend = ids.Add(id);
+            }
+            if (written && SerializationUtility.GetManagedReferencesWithMissingTypes(target)
+                .Any(m => m.referenceId == Id && m.serializedData == Data))
+                SerializationUtility.ClearManagedReferenceWithMissingType(target, Id);
+        }
     }
 }

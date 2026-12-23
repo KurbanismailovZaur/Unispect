@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -19,9 +20,13 @@ namespace Unispect.Examples
         private void Add(int amount = 5) => count += amount;
 
         [Button("Run task")]
-        private async Task RunTaskAsync(CancellationToken token)
+        private async Task RunTaskAsync(CancellationToken token, IProgress<float> progress)
         {
-            await Task.Delay(1800, token);
+            for (int step = 1; step <= 40; step++)
+            {
+                await Task.Delay(100, token);
+                progress.Report(step / 40f);
+            }
             if (this) LastRun = "Task finished";
         }
 

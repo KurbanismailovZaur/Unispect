@@ -209,6 +209,56 @@ namespace Unispect.Tests
         }
 
         [Test]
+        public void CallbackCanInvalidateAnotherBranch()
+        {
+            Assert.That(_session.HasErrors("requiredName"), Is.False);
+            Node("revision").Set(_ => 5, "Clear name");
+            _session.Flush();
+            Assert.That(_session.HasErrors("requiredName"), Is.True);
+        }
+
+        [TestCase("span", false)]
+        [TestCase("span", true)]
+        [TestCase("counts", false)]
+        [TestCase("counts", true)]
+        public void EditingOneLimitPreservesEachTargetsOtherLimit(string name, bool upper)
+        {
+            _b.span = new Vector2(3, 90);
+            _b.counts = new Vector2Int(4, 80);
+            Select(_a, _b);
+            var window = ScriptableObject.CreateInstance<InspectionTestWindow>();
+            try
+            {
+                var node = Node(name);
+                object first = node.Read(0), second = node.Read(1);
+                var view = _session.Draw(node);
+                window.ShowUtility();
+                window.rootVisualElement.Add(view);
+                var edit = view.Q<FloatField>(upper ? "usp-max" : "usp-min");
+                var other = view.Q<FloatField>(upper ? "usp-min" : "usp-max");
+                Assert.That(edit.showMixedValue && other.showMixedValue, Is.True);
+                edit.value = upper ? 42 : 5;
+                _session.Flush();
+                Assert.That(edit.showMixedValue, Is.False);
+                Assert.That(other.showMixedValue, Is.True);
+                if (name == "span")
+                {
+                    Assert.That(_a.span, Is.EqualTo(upper ? new Vector2(1, 42) : new Vector2(5, 10)));
+                    Assert.That(_b.span, Is.EqualTo(upper ? new Vector2(3, 42) : new Vector2(5, 90)));
+                }
+                else
+                {
+                    Assert.That(_a.counts, Is.EqualTo(upper ? new Vector2Int(2, 42) : new Vector2Int(5, 20)));
+                    Assert.That(_b.counts, Is.EqualTo(upper ? new Vector2Int(4, 42) : new Vector2Int(5, 80)));
+                }
+                Undo.PerformUndo();
+                Assert.That(node.Read(0), Is.EqualTo(first));
+                Assert.That(node.Read(1), Is.EqualTo(second));
+            }
+            finally { window.Close(); }
+        }
+
+        [Test]
         public void ValueFieldsHandleMixedValuesWithoutWritingOnRefresh()
         {
             int calls = 0;

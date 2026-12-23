@@ -18,14 +18,17 @@ namespace Unispect.Editor
             var root = new VisualElement { name = $"usp-action-{method.Name}" };
             var arguments = new ActionArguments(method);
             var row = new VisualElement();
+            VisualElement fieldSlot = null;
             Theme.Row(row);
             row.style.flexWrap = Wrap.Wrap;
             if (field != null)
             {
-                field.style.flexGrow = 1;
-                field.style.flexBasis = 145;
-                field.style.minWidth = 0;
-                row.Add(field);
+                fieldSlot = new VisualElement();
+                fieldSlot.style.flexGrow = 1;
+                fieldSlot.style.flexBasis = 145;
+                fieldSlot.style.minWidth = 0;
+                fieldSlot.Add(field);
+                row.Add(fieldSlot);
                 root.Add(row);
             }
 
@@ -60,12 +63,17 @@ namespace Unispect.Editor
             }
 
             ActionInvocation job = null;
+            MemberNode action = ActionInvocation.ActionNode(node, method);
+            bool confirming = false;
             var stop = new Button
             {
                 name = "usp-stop", text = "Stop", tooltip = "Request cancellation"
             };
-            stop.clicked += () => { job?.Cancel(); UpdateProgress(); };
             row.Add(stop);
+            var progress = new ProgressBar { name = "usp-progress", highValue = 1 };
+            progress.style.display = DisplayStyle.None;
+            root.Add(progress);
+            stop.clicked += () => { job?.Cancel(); UpdateProgress(); };
             var warning = new VisualElement { name = "usp-confirmation" };
             warning.style.display = DisplayStyle.None;
             var feedback = new HelpBox { name = "usp-action-status" };
@@ -114,19 +122,41 @@ namespace Unispect.Editor
                 timer.Pause();
             });
             Show(ActionInvocation.Find(node, method));
+            node.Session.BindRefresh(root, SyncAccess);
             return root;
 
             void Confirm(bool ask)
             {
-                warning.style.display = ask ? DisplayStyle.Flex : DisplayStyle.None;
-                arguments.View.SetEnabled(!ask);
-                run.SetEnabled(!ask);
+                confirming = ask;
+                SyncAccess();
                 feedback.style.display = DisplayStyle.None;
+            }
+
+            void SyncAccess()
+            {
+                var state = Conditions.Evaluate(action);
+                bool allowed = state.Enabled && ActionInvocation.Allowed(node, action);
+                bool busy = job?.IsRunning == true;
+                if (!allowed || busy) confirming = false;
+                root.EnableInClassList("usp-active-action", busy);
+                if (fieldSlot != null)
+                {
+                    var access = Conditions.Evaluate(node);
+                    fieldSlot.style.display = access.Visible ? DisplayStyle.Flex : DisplayStyle.None;
+                    fieldSlot.SetEnabled(access.Enabled);
+                }
+                run.style.display = state.Visible || busy ? DisplayStyle.Flex : DisplayStyle.None;
+                arguments.View.style.display = state.Visible ? DisplayStyle.Flex : DisplayStyle.None;
+                warning.style.display = confirming ? DisplayStyle.Flex : DisplayStyle.None;
+                run.SetEnabled(allowed && !busy && !confirming);
+                arguments.View.SetEnabled(allowed && !busy && !confirming);
+                run.tooltip = state.Reason ?? method.ToString();
             }
 
             void Execute()
             {
                 Confirm(false);
+                if (!ActionInvocation.Allowed(node, action)) return;
                 var invocation = ActionInvocation.Start(node, method, arguments.Values, title);
                 invocation.LogIfUnseen = invocation.IsRunning;
                 Show(invocation);
@@ -135,16 +165,15 @@ namespace Unispect.Editor
             void Show(ActionInvocation invocation)
             {
                 job = invocation;
+                stop.userData = job;
                 Confirm(false);
                 bool busy = job?.IsRunning == true;
-                run.SetEnabled(!busy);
-                arguments.View.SetEnabled(!busy);
                 if (busy)
                     timer.Resume();
                 else
                     timer.Pause();
                 UpdateProgress();
-                if (job == null || busy || (!job.Cancelled && job.Error == null))
+                if (job == null || !job.Cancelled && job.Error == null)
                     return;
                 job.LogIfUnseen = false;
                 feedback.messageType = job.Cancelled ? HelpBoxMessageType.Info : HelpBoxMessageType.Error;
@@ -158,15 +187,21 @@ namespace Unispect.Editor
                 run.text = job?.Stopping == true ? "Stopping…" :
                     job?.IsRunning == true ? $"Running… {job.Elapsed:0.0}s" : title;
                 stop.style.display = job?.CanCancel == true ? DisplayStyle.Flex : DisplayStyle.None;
+                bool measured = job?.IsRunning == true && job.HasProgress;
+                progress.style.display = measured ? DisplayStyle.Flex : DisplayStyle.None;
+                if (measured)
+                {
+                    progress.value = job.Fraction;
+                    progress.title = $"{Mathf.RoundToInt(progress.value * 100)}%";
+                }
             }
 
             void OnInvocationChangedEventHandler(ActionInvocation invocation)
             {
-                if (!invocation.Matches(node, method))
+                if (job != invocation && !invocation.Matches(node, method))
                     return;
                 Show(ActionInvocation.Find(node, method) ?? invocation);
-                if (!invocation.IsRunning)
-                    node.Session.Refresh();
+                node.Session.Refresh();
             }
         }
 

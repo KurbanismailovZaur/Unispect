@@ -4,6 +4,7 @@ using System.Reflection;
 using NUnit.Framework;
 using Unispect.Editor;
 using UnityEditor;
+using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Fire = Unispect.Tests.ActionTestAsset.Fire;
@@ -14,6 +15,29 @@ namespace Unispect.Tests
 {
     internal sealed class ReferenceTests
     {
+        [Serializable] private class BaseItem { public int value = 2; }
+        [Serializable] private class DerivedItem : BaseItem { public int extra = 8; }
+        [Serializable] private class ManagedItems
+        {
+            [SerializeReference] public System.Collections.Generic.List<BaseItem> items = new();
+        }
+        [Serializable] private class InlineItems
+        {
+            public System.Collections.Generic.List<BaseItem> items = new();
+        }
+
+        [Test]
+        public void TransferFlagsInlineReplacementOfPolymorphicRowsAsLoss()
+        {
+            var old = new ManagedItems();
+            var item = new DerivedItem();
+            old.items.AddRange(new BaseItem[] {item, null, item});
+            var plan = new ReferenceTransfer(old, typeof(InlineItems), true, true);
+            CollectionAssert.Contains(plan.Lost, "items");
+            Assert.That(plan.Kept, Is.Empty);
+            Assert.That(((InlineItems)plan.Create()).items, Is.Empty);
+        }
+
         private ActionTestAsset _first;
         private ActionTestAsset _second;
         private SerializedObject _serialized;
@@ -45,6 +69,28 @@ namespace Unispect.Tests
             Undo.ClearUndo(_second);
             Object.DestroyImmediate(_first);
             Object.DestroyImmediate(_second);
+        }
+
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator SwitchingInAnAttachedPanelBindsTheNewFields()
+        {
+            var window = ScriptableObject.CreateInstance<InspectionTestWindow>();
+            try
+            {
+                window.ShowUtility();
+                var view = ReferenceView.Create(Ability);
+                window.rootVisualElement.Add(view);
+                view.Bind(_serialized);
+                yield return null;
+                new ReferenceChange(Ability, typeof(Frost), true).Apply();
+                _session.Flush();
+                yield return null;
+                var power = view.Q<VisualElement>("usp-native:ability.power");
+                Assert.That(power, Is.Not.Null);
+                Assert.That(power.Q<IntegerField>(), Is.Not.Null);
+                Assert.That(view.Q<VisualElement>("usp-native:ability.damage"), Is.Null);
+            }
+            finally { window.Close(); }
         }
 
         [Test]
